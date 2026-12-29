@@ -10,12 +10,12 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var statusItem: NSStatusItem?
     private let pin = NSMenuItem(title: "Keep Open", action: #selector(togglePin), keyEquivalent: "p")
+    private let dynamicIsland = NSMenuItem(title: "Dynamic Island", action: #selector(toggleIsland), keyEquivalent: "")
 
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        // Two independently opened copies must not race to write the notebook
-        // or both intercept a single adjustment.
+        // Two independently opened copies must not race to write the notebook.
         if let id = Bundle.main.bundleIdentifier,
            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
                !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
@@ -43,11 +43,16 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         pin.target = self
         menu.addItem(pin)
+        dynamicIsland.target = self
+        menu.addItem(dynamicIsland)
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Cove", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
+        if CommandLine.arguments.contains("--use-dynamic-island") {
+            settings.values.form = .island
+        }
         // Only the explicit setup launch changes registration. Normal starts
         // always respect changes made in System Settings.
         if CommandLine.arguments.contains("--enable-launch-at-login") {
@@ -117,6 +122,11 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         pin.state = island.state.pinned ? .on : .off
+        dynamicIsland.state = settings.values.form == .island ? .on : .off
+    }
+
+    @objc private func toggleIsland() {
+        settings.values.form = settings.values.form == .island ? .notch : .island
     }
 
     @objc private func togglePin() { island.togglePin() }

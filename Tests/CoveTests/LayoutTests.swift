@@ -54,3 +54,33 @@ import Testing
     store.values.width = 209
     #expect(SettingsStore(defaults: defaults).values == store.values)
 }
+
+@Test func floatingIslandClearsCutoutsAndKeepsItsAnchor() {
+    let screen = CGRect(x: -1640, y: 216, width: 1640, height: 960)
+    for inset: CGFloat in [0, 37] {
+        let layout = IslandLayout(screen: screen, topInset: inset, cutoutWidth: inset > 0 ? 194 : 0)
+        var prefs = Preferences()
+        prefs.form = .island
+        prefs.topGap = 17
+        #expect(!layout.wrapsCutout(prefs))
+        #expect(layout.frame(prefs, progress: 0).size == CGSize(width: 156, height: 26))
+        #expect(layout.frame(prefs, progress: 0, hasTrack: true).size == CGSize(width: 322, height: 46))
+        for section in IslandSection.allCases {
+            for activity in [0.0, 0.5, 1.0] {
+                for expansion in [-0.06, 0, 0.5, 1, 1.12] {
+                    let frame = layout.frame(prefs, progress: expansion, hasTrack: true,
+                                             section: section, playerProgress: activity)
+                    #expect(frame.maxY == screen.maxY - inset - 17)
+                    #expect(frame.midX == screen.midX && screen.contains(frame))
+                    if expansion == 1 {
+                        let detail = IslandLayout.contentHeight(for: section, hasTrack: true)
+                        #expect(frame.height == IslandLayout.tabHeight + detail && frame.width == 460)
+                    }
+                }
+            }
+        }
+        prefs.form = .notch
+        #expect(layout.frame(prefs, progress: 0).maxY == screen.maxY)
+        #expect(layout.wrapsCutout(prefs) == (inset > 0))
+    }
+}

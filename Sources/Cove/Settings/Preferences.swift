@@ -9,6 +9,10 @@ struct Preferences: Codable, Equatable {
         case black = "Black", glass = "Glass"
     }
 
+    enum Form: String, Codable, CaseIterable {
+        case notch = "Notch", island = "Dynamic Island"
+    }
+
     enum Accent: String, Codable, CaseIterable {
         case mint, sky, lilac, peach
 
@@ -30,6 +34,8 @@ struct Preferences: Codable, Equatable {
     var hideInFullscreen = false
     var duration = 0.38
     var bounce = 0.20
+    var form = Form.notch
+    var topGap = 6.0
     var width = 156.0
     var height = 26.0
     var radius = 16.0
@@ -91,6 +97,8 @@ struct Preferences: Codable, Equatable {
 
     mutating func resetAppearance() {
         let initial = Preferences()
+        form = initial.form
+        topGap = initial.topGap
         width = initial.width
         height = initial.height
         radius = initial.radius
@@ -118,6 +126,8 @@ struct Preferences: Codable, Equatable {
         hideInFullscreen = (try? values.decode(Bool.self, forKey: .hideInFullscreen)) ?? hideInFullscreen
         duration = number(.duration, duration, 0.18...0.85)
         bounce = number(.bounce, bounce, 0...0.4)
+        form = (try? values.decode(Form.self, forKey: .form)) ?? form
+        topGap = number(.topGap, topGap, 3...40)
         width = number(.width, width, 100...340)
         height = number(.height, height, 22...48)
         radius = number(.radius, radius, 0...24)

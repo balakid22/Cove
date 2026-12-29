@@ -22,8 +22,8 @@ Click the gear in the expanded island or choose **Settings…** from the menu ba
 
 | Open with | Interaction |
 | --- | --- |
-| Hover | Rest the pointer on the island or song title. The default wait is 250 ms. Click the black notch or artwork to pin. |
-| Click | Click the black notch, cover or song title to expand. Click the expanded wave to pin. Playback, seeking and the gear keep their own actions. |
+| Hover | Rest the pointer on Cove or the song title. The default wait is 250 ms. Click the black shape or artwork to pin. |
+| Click | Click the black shape, cover or song title to expand. Use the pin to keep Cove open. Playback, seeking and the gear keep their own actions. |
 | [Trackpad](Docs/Trackpad.png) | With the pointer over the compact island, swipe two fingers down to expand. Swipe up over the header to close. Adjust the distance or reverse the direction. The body is reserved for scrolling the current tab. |
 
 In every mode, moving away closes an unpinned island after the selected delay. Editing, seeking, sharing and file drags keep it open. Click the pin to release it. Dragging files onto Cove opens Shelf directly when enabled.
@@ -34,7 +34,12 @@ Adjust spring **Duration** and **Bounce**, then click **Expand preview** to try 
 
 ### Appearance
 
-Choose **Black** or **Glass** and adjust the dark tint over the blur. [IslandSurface.swift](Sources/Cove/Island/IslandSurface.swift) uses an AppKit visual effect behind the actual window. The settings preview illustrates glass against a sample background. Reduce Transparency uses solid black. Set the compact width, height and lower corner radius. The cutout and active player can raise the minimum size.
+Starting in 0.10.0, select **Dynamic Island** in the wave menu or choose [**Settings → Appearance → Shape**](Docs/IslandAppearance.png). Switch shapes at any time without closing Cove or clearing the shelf.
+
+- **Notch** attaches to the top edge. Adjust the lower corner radius to taste.
+- **Dynamic Island** floats at the top center. Set **Top gap** from 3 to 40 points, measured below the camera cutout on displays that have one. The black pill grows into a [mini player](Docs/IslandPlaying.png) during playback. Hover over the title to open the full panel in Hover mode. Pause and move away to return to the pill.
+
+Choose **Black** or **Glass** and adjust the dark tint over the blur. [IslandSurface.swift](Sources/Cove/Island/IslandSurface.swift) uses an AppKit visual effect behind the actual window. The settings preview illustrates glass against a sample background. Reduce Transparency uses solid black. Both shapes share the same compact width and height. The cutout and active player can raise the minimum size.
 
 Choose Mint, Sky, Lilac or Peach, or use the macOS color well to pick a custom sRGB color. The exact hex value is saved. Cove lightens very dark colors on the island to keep controls readable. **Reset Appearance** leaves the behavior, tabs and connections intact.
 

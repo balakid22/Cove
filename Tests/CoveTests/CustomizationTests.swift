@@ -8,16 +8,19 @@ import Testing
     #expect(old.width == 206 && old.height == 34 && old.radius == 10)
     #expect(old.accent == .lilac && old.hoverDelay == 500 && old.bounce == 0.3)
     #expect(old.trigger == .hover && old.surface == .black && !old.hideInFullscreen)
+    #expect(old.form == .notch && old.topGap == 6)
     #expect(old.visibleSections == IslandSection.allCases)
 
     let damaged = Data("""
         {"order":["Notes","Retired","Notes","Shelf"],"trigger":"unknown","width":-30,"duration":10,
+         "form":"Future Shape","topGap":-3,
          "hidden":["Notes","Player","Shelf","Calendar","Clipboard","Reminders"],"customRGB":20000000}
         """.utf8)
     var restored = try JSONDecoder().decode(Preferences.self, from: damaged)
     #expect(restored.order == [.notes, .shelf, .player, .calendar, .reminders, .clipboard])
     #expect(restored.visibleSections == [.notes])
     #expect(restored.width == 100 && restored.duration == 0.85 && restored.customRGB == nil)
+    #expect(restored.form == .notch && restored.topGap == 3)
     restored.setEnabled(false, for: .notes)
     #expect(restored.visibleSections == [.notes])
 }
@@ -30,6 +33,8 @@ import Testing
     store.values.order.move(fromOffsets: [4], toOffset: 0)
     store.values.setEnabled(false, for: .shelf)
     store.values.surface = .glass
+    store.values.form = .island
+    store.values.topGap = 35
     store.values.glassShade = 0.75
     store.values.pick(Color(.sRGB, red: 1, green: 0.5, blue: 0))
     #expect(store.values.customRGB == 0xFF8000)
@@ -45,6 +50,7 @@ import Testing
     #expect(order == [.reminders, .player, .calendar, .notes, .clipboard])
     loaded.values.resetAppearance()
     #expect(loaded.values.customRGB == nil && loaded.values.surface == .black)
+    #expect(loaded.values.form == .notch && loaded.values.topGap == 6)
     #expect(loaded.values.trigger == .trackpad && loaded.values.duration == 0.49)
     loaded.values.resetBehavior()
     #expect(loaded.values.trigger == .hover && !loaded.values.hideInFullscreen)
@@ -121,13 +127,14 @@ import Testing
     #expect(!island.state.expanded)
 }
 
-@Test @MainActor func appKitScrollDelivery() throws {
+@Test(arguments: Preferences.Form.allCases) @MainActor func appKitScrollDelivery(form: Preferences.Form) throws {
     _ = NSApplication.shared
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let store = SettingsStore(defaults: defaults)
     store.values.trigger = .trackpad
+    store.values.form = form
     let island = IslandController(settings: store, openSettings: {})
     island.position(on: try #require(NSScreen.screens.first))
     // Construct local AppKit events only. Never post input to the system.
@@ -181,13 +188,14 @@ import Testing
     #expect(island.state.section == .notes && notebook.editable)
 }
 
-@Test @MainActor func fullscreenHonorsPinAndRestores() throws {
+@Test(arguments: Preferences.Form.allCases) @MainActor func fullscreenHonorsPinAndRestores(form: Preferences.Form) throws {
     _ = NSApplication.shared
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let store = SettingsStore(defaults: defaults)
     store.values.trigger = .click
+    store.values.form = form
     let island = IslandController(settings: store, openSettings: {})
     island.position(on: try #require(NSScreen.screens.first))
     island.updateVisibility(.fullScreen)

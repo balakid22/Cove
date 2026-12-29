@@ -8,8 +8,8 @@ struct BehaviorSettings: View {
 
     private var instruction: String {
         switch store.values.trigger {
-        case .hover: "Hover over the black notch or song title to open. Click either to pin."
-        case .click: "Click the notch or cover to open. Use the pin to keep it open."
+        case .hover: "Hover over Cove or the song title to open. Click either to pin."
+        case .click: "Click Cove or the cover to open. Use the pin to keep it open."
         case .trackpad: store.values.reverseSwipe
             ? "Swipe two fingers up over the island to open, down over its header to close."
             : "Swipe two fingers down over the island to open, up over its header to close."
@@ -69,6 +69,9 @@ struct AppearanceSettings: View {
             IslandPreview(prefs: store.values)
             Form {
                 Section {
+                    Picker("Shape", selection: $store.values.form) {
+                        ForEach(Preferences.Form.allCases, id: \.self) { Text($0.rawValue) }
+                    }.pickerStyle(.segmented)
                     Picker("Background", selection: $store.values.surface) {
                         ForEach(Preferences.Surface.allCases, id: \.self) { Text($0.rawValue) }
                     }.pickerStyle(.segmented)
@@ -89,11 +92,19 @@ struct AppearanceSettings: View {
                 Section {
                     SettingSlider("Width", $store.values.width, 100...340, 2, " pt")
                     SettingSlider("Height", $store.values.height, 22...48, 1, " pt")
-                    SettingSlider("Corner radius", $store.values.radius, 0...24, 1, " pt")
+                    if store.values.form == .island {
+                        SettingSlider("Top gap", $store.values.topGap, 3...40, 1, " pt")
+                    } else {
+                        SettingSlider("Corner radius", $store.values.radius, 0...24, 1, " pt")
+                    }
                 } header: {
-                    Text("Compact size and corners")
+                    Text(store.values.form == .island ? "Compact size and position" : "Compact size and corners")
                 } footer: {
-                    Text("Cove leaves room for the display cutout and playback controls. Large sizes can cover menu bar items.")
+                    if store.values.form == .island {
+                        Text("The island floats below the top edge or camera cutout. It grows during playback and returns to a black pill when paused.")
+                    } else {
+                        Text("Cove leaves room for the display cutout and playback controls. Large sizes can cover menu bar items.")
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -179,7 +190,9 @@ private struct IslandPreview: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(bottomLeadingRadius: prefs.radius, bottomTrailingRadius: prefs.radius)
+        let shape = IslandContour(prefs).shape
+        let gap = prefs.form == .island ? prefs.topGap : 0
+        let height: CGFloat = prefs.form == .island ? 132 : 94
         let glass = prefs.surface == .glass && !reduceTransparency
         return Button {
             withAnimation(reduceMotion ? nil : .spring(duration: prefs.duration, bounce: prefs.bounce)) {
@@ -211,7 +224,8 @@ private struct IslandPreview: View {
                         // Sample the illustrated wallpaper, independent of the
                         // window behind Settings and the current system theme.
                         PreviewBackdrop()
-                            .frame(width: 487, height: 94)
+                            .frame(width: 487, height: height)
+                            .offset(y: -gap)
                             .blur(radius: 10, opaque: true)
                             .overlay(.black.opacity(prefs.glassShade))
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -223,11 +237,12 @@ private struct IslandPreview: View {
                 }
                 .clipShape(shape)
                 .shadow(color: .black.opacity(0.18), radius: 7, y: 4)
+                .padding(.top, gap)
                 Text(open ? "Collapse preview" : "Expand preview")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
             }
-            .frame(height: 94)
+            .frame(height: height)
             .clipShape(RoundedRectangle(cornerRadius: 13))
             .contentShape(Rectangle())
         }

@@ -149,7 +149,7 @@ private struct ShelfFixtures {
                                 using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
 }
 
-@Test @MainActor func shelfDragLifecycle() async throws {
+@Test(arguments: Preferences.Form.allCases) @MainActor func shelfDragLifecycle(form: Preferences.Form) async throws {
     _ = NSApplication.shared
     let fixtures = try ShelfFixtures()
     defer { fixtures.clean() }
@@ -158,8 +158,10 @@ private struct ShelfFixtures {
     defer { defaults.removePersistentDomain(forName: name) }
     let spy = SharingSpy()
     let shelf = FileShelf(airDrop: spy)
-    let island = IslandController(settings: SettingsStore(defaults: defaults),
-                                  shelf: shelf, openSettings: {})
+    let store = SettingsStore(defaults: defaults)
+    store.values.form = form
+    let prefix = form == .island ? "Island" : ""
+    let island = IslandController(settings: store, shelf: shelf, openSettings: {})
     let screen = try #require(NSScreen.screens.first)
     island.position(on: screen)
     let view = try #require(island.panel.contentView as? ShelfDropView)
@@ -182,19 +184,21 @@ private struct ShelfFixtures {
     try await Task.sleep(for: .milliseconds(800))
     #expect(island.state.expanded)
     #expect(island.panel.frame.height == island.state.headerHeight + IslandLayout.shelfHeight)
-    #expect(island.panel.frame.maxY == screen.frame.maxY)
+    let gap: CGFloat = form == .island ? screen.safeAreaInsets.top + store.values.topGap : 0
+    let expectedTop: CGFloat = screen.frame.maxY - gap
+    #expect(island.panel.frame.maxY == expectedTop)
     let zone = ShelfDropView.airDropRect(width: view.bounds.width)
     sender.draggingLocation = CGPoint(x: zone.midX, y: zone.midY)
     #expect(view.draggingUpdated(sender) == .copy)
     #expect(island.state.target == .airDrop)
-    try recordIfRequested(view, as: "DropTargets")
+    try recordIfRequested(view, as: prefix + "DropTargets")
     view.draggingExited(sender)
     #expect(!island.state.showingShelf)
     #expect(shelf.files.isEmpty)
     #expect(spy.batches.isEmpty)
     island.togglePin()
     island.showSection(.shelf)
-    try recordIfRequested(view, as: "ShelfEmpty")
+    try recordIfRequested(view, as: prefix + "ShelfEmpty")
     sender.draggingLocation = CGPoint(x: 45, y: 70)
     #expect(view.draggingEntered(sender) == .copy)
     #expect(view.prepareForDragOperation(sender))
@@ -205,7 +209,7 @@ private struct ShelfFixtures {
     #expect(spy.batches.isEmpty)
     shelf.select(fixtures.files[0], extending: false)
     try await Task.sleep(for: .milliseconds(800))
-    try recordIfRequested(view, as: "Shelf")
+    try recordIfRequested(view, as: prefix + "Shelf")
     func descendants(_ root: NSView) -> [NSView] {
         root.subviews.flatMap { [$0] + descendants($0) }
     }

@@ -9,7 +9,7 @@ Use a Mac with Swift 6 and a macOS 15.4 or newer SDK. The deployment target is m
 ```sh
 swift test
 make package
-open dist/0.9.0/Cove.app
+open dist/0.10.0/Cove.app
 ```
 
 The [Makefile](Makefile) builds for the current Mac, adds [Info.plist](Resources/Info.plist) and the app icon, signs the app ad hoc and checks its signature. This local development build runs outside App Sandbox. Launch the bundled app for Automation testing. An ad hoc rebuild may require renewed consent. Use a stable signing identity before distribution. To work in Xcode, open Package.swift. Quit the previous instance from the wave menu before rebuilding the same app path.
@@ -17,7 +17,8 @@ The [Makefile](Makefile) builds for the current Mac, adds [Info.plist](Resources
 Use **make app** for just the versioned app, **make run** to build and launch, or **make package** for the full disk image. The [packaging script](Tools/Package.sh) mounts the image read-only, confirms the application matches the build, checks the Applications shortcut, detaches it and writes a SHA-256 file. Use **make icon** to regenerate the native icon set from the [vector artwork](Tools/RenderIcon.swift).
 
 - By default, hover over the top center for 250 ms. Move away to collapse it.
-- Click the expanded wave to pin the panel. Click the pin again and move away to collapse it. Pinning lasts for the current session.
+- Click the pin to keep the panel open. Click it again and move away to collapse it. Pinning lasts for the current session.
+- Toggle **Dynamic Island** in the wave menu to try the floating layout. The launch argument `--use-dynamic-island` saves the same preference.
 - Click the gear or choose **Settings…** from the wave menu on the right side of the menu bar. Changes save locally. The spring setting takes effect on the next transition.
 - Use **Quit Cove** in the wave menu to stop it. Cove has no Dock icon. Use **Launch at Login** to control automatic startup.
 - Large compact widths may cover menu items. Use Settings to shrink the panel. On displays with a cutout, safe clearance can increase the actual minimum size.
@@ -89,14 +90,14 @@ The host sets `sizingOptions = []` to give the controller sole control of the wi
 [IslandLayout.swift](Sources/Cove/Island/IslandLayout.swift) uses the built-in display when present and falls back to the first screen. It uses the full screen frame in global AppKit coordinates, including any offset relative to other monitors. The top edge has the highest Y coordinate. The delegate recalculates placement when screens change.
 
 ```swift
-let w = max(prefs.width, cutoutWidth + (hasTrack ? 316 : 80))
-let h = max(prefs.height, topInset, hasTrack ? Self.playerHeight : 0)
+let floating = prefs.form == .island
+let gap = floating ? topInset + prefs.topGap : 0
 // After interpolating width and height, keep the anchor fixed.
-return CGRect(x: screen.midX - width / 2, y: screen.maxY - height,
+return CGRect(x: screen.midX - width / 2, y: screen.maxY - gap - height,
               width: width, height: height)
 ```
 
-The width calculation uses the gap between [Apple's auxiliary screen areas](https://developer.apple.com/documentation/appkit/nsscreen/auxiliarytopleftarea-uglc). The compact controls sit in the wings. The detailed content starts below the safe top inset. A flat display uses the user's chosen compact dimensions.
+The notch uses the gap between [Apple's auxiliary screen areas](https://developer.apple.com/documentation/appkit/nsscreen/auxiliarytopleftarea-uglc) to position controls on either side of the cutout. Dynamic Island places the whole panel below the cutout, so its controls and tabs each fit on a single row.
 
 ### 4. Track hover without global input access
 
@@ -132,16 +133,15 @@ The same controller samples SwiftUI's Spring on the main run loop only during a 
 ```swift
 let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
 // t is the elapsed time since this transition began.
-progress = origin + spring.value(target: target - origin,
-                                 initialVelocity: initialVelocity, time: t)
-velocity = spring.velocity(target: target - origin,
-                           initialVelocity: initialVelocity, time: t)
-let frame = layout.frame(settings.values, progress: progress,
-                         hasTrack: media.playback != nil, section: state.visibleSection)
+expansion = origin.sample(spring, to: target, at: t)
+activity = playerOrigin.sample(spring, to: playerDestination, at: t)
+let frame = layout.frame(settings.values, progress: expansion.value,
+                         hasTrack: media.playback != nil, section: state.visibleSection,
+                         playerProgress: activity.value)
 panel.setFrame(frame, display: true)
 ```
 
-[IslandView.swift](Sources/Cove/Island/IslandView.swift) clips the solid or glass background to a flat top and rounded lower corners. It derives content opacity from the actual height. While a track is playing, the minimum compact size is 316 × 42 points plus the measured cutout width. The seek strip and transport have dedicated pointer regions. Scrubbing keeps the current panel open.
+[IslandView.swift](Sources/Cove/Island/IslandView.swift) shares the panel outline with the AppKit blur mask and Settings preview. During playback the notch needs 316 × 42 points plus the measured cutout width. Dynamic Island grows to at least 322 × 46 points and moves the seek strip clear of the rounded end. The seek strip and transport have dedicated pointer regions. Scrubbing keeps the current panel open.
 
 ### 6. Bind the Settings window
 

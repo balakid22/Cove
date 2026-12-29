@@ -262,3 +262,92 @@ private func fixtureImage() throws -> CGImage {
     }
     return try #require(canvas.makeImage())
 }
+
+@Test @MainActor func dynamicIslandPlaybackAndSwitching() async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let store = SettingsStore(defaults: defaults)
+    store.values.trigger = .click
+    store.values.form = .island
+    store.values.accent = .sky
+    store.values.height = 31
+    store.values.showWaveform = true
+    let media = MediaCenter(defaults: defaults)
+    defer { media.suspend() }
+    let island = IslandController(settings: store, media: media, openSettings: {})
+    let screen = try #require(NSScreen.screens.first)
+    island.position(on: screen)
+    let panel = island.panel
+    let content = try #require(panel.contentView)
+    let idle = panel.frame
+    #expect(idle.maxY == screen.frame.maxY - screen.safeAreaInsets.top - 6)
+    #expect(!island.state.hasCutout && panel.hasShadow)
+    #expect(idle.size == CGSize(width: 156, height: 31))
+
+    func checkPill(_ name: String) throws {
+        content.layoutSubtreeIfNeeded()
+        let bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: bitmap)
+        for x in [1, bitmap.pixelsWide - 2] {
+            for y in [1, bitmap.pixelsHigh - 2] {
+                #expect(bitmap.colorAt(x: x, y: y)?.alphaComponent == 0)
+            }
+        }
+        let middle = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?
+            .usingColorSpace(.sRGB))
+        #expect(middle.alphaComponent == 1 && middle.redComponent + middle.greenComponent + middle.blueComponent < 0.01)
+        try recordIfRequested(content, as: name)
+    }
+    try checkPill("IslandIdle")
+    let client = TestPlayer(.spotify, image: try fixtureImage())
+    media.attach(.spotify, client: client, requestAccess: true)
+    try await eventually { media.artwork != nil && panel.frame.size == CGSize(width: 322, height: 46) }
+    try await Task.sleep(for: .milliseconds(440))
+    media.waveform.update([0.05, 0.26, 0.55, 0.11, 0.02, 0.008, 0.046, 0.12, 0.43, 0.07, 0.01, 0.004])
+    #expect(panel.frame.maxY == idle.maxY && panel.frame.midX == idle.midX)
+    try recordIfRequested(content, as: "IslandPlaying")
+
+    store.values.trigger = .hover
+    store.values.hoverDelay = 0
+    island.pointerMoved(CGPoint(x: 265, y: 22))
+    island.hoverChanged(true)
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(!island.state.expanded)
+    island.pointerMoved(CGPoint(x: 165, y: 8))
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(!island.state.expanded)
+    island.pointerMoved(CGPoint(x: 75, y: 28))
+    try await eventually { island.state.expanded }
+    island.hoverChanged(false)
+    try await eventually { !island.state.expanded }
+    store.values.trigger = .click
+    media.perform(.toggle, on: example(.spotify))
+    try await eventually { media.playback?.playing == false && panel.frame == idle }
+    try await Task.sleep(for: .milliseconds(440))
+    try checkPill("IslandPaused")
+    media.perform(.toggle, on: example(.spotify))
+    try await eventually { media.playback?.playing == true }
+    island.activateCompact()
+    try await eventually { panel.frame.size == CGSize(width: 460, height: 218) }
+    try await Task.sleep(for: .milliseconds(440))
+    #expect(island.state.expanded && panel.frame.maxY == idle.maxY)
+    try recordIfRequested(content, as: "IslandExpanded")
+
+    island.togglePin()
+    island.showSection(.shelf)
+    store.values.form = .notch
+    #expect(island.state.pinned && island.state.showingShelf)
+    #expect(!panel.hasShadow && panel.frame.maxY == screen.frame.maxY)
+    store.values.form = .island
+    store.values.topGap = 12
+    #expect(island.state.pinned && island.state.showingShelf)
+    #expect(panel.frame.maxY == idle.maxY - 6 && panel.frame.height == 250)
+    store.values.surface = .glass
+    try recordIfRequested(content, as: "IslandGlass")
+    let window = SettingsView(store: store, state: island.state, media: media,
+                              togglePin: {}, page: .appearance).makeWindow()
+    let form = try #require(window.contentView)
+    try recordIfRequested(form, as: "IslandAppearance")
+}

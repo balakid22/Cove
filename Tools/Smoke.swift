@@ -39,6 +39,8 @@ func run(_ tool: String, _ arguments: [String]) throws -> String {
                                      "--entitlements", "Resources/Cove.entitlements", app.path])
     let process = Process()
     process.executableURL = app.appending(path: "Contents/MacOS/Cove")
+    let floating = CommandLine.arguments.contains("--use-dynamic-island")
+    if floating { process.arguments = ["--use-dynamic-island"] }
     let start = ProcessInfo.processInfo.systemUptime
     try process.run()
     defer { if process.isRunning { process.terminate() } }
@@ -62,6 +64,12 @@ func run(_ tool: String, _ arguments: [String]) throws -> String {
     print("CPU time and resident KB at idle start:", try sample())
     _ = wait(6, until: { !process.isRunning })
     print("CPU time and resident KB after 6 seconds:", try sample())
+    if floating {
+        guard let data = UserDefaults(suiteName: id)?.data(forKey: "island.preferences.v1"),
+              let prefs = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              prefs["form"] as? String == "Dynamic Island" else { throw CheckFailure.launch }
+        print("Dynamic Island preference saved")
+    }
     guard process.isRunning, instance.terminate(),
           wait(5, until: { !process.isRunning }), process.terminationStatus == 0 else { throw CheckFailure.shutdown }
     print("Clean shutdown confirmed")

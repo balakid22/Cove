@@ -26,6 +26,7 @@ enum IslandSection: String, CaseIterable, Codable {
 
     var pinned = false
     var barHeight: CGFloat = 26
+    var playerOpacity = 1.0
     var expanded = false
     var hasCutout = false
     var section: IslandSection = .player
@@ -52,21 +53,22 @@ struct IslandView: View {
 
     var body: some View {
         let prefs = settings.values
-        let shape = UnevenRoundedRectangle(bottomLeadingRadius: prefs.radius,
-                                            bottomTrailingRadius: prefs.radius)
+        let contour = IslandContour(prefs)
         let accent = prefs.accentColor
         GeometryReader { proxy in
             let details = IslandLayout.contentHeight(for: state.visibleSection, hasTrack: media.playback != nil)
             let range = state.headerHeight - state.barHeight + details
             let reveal = min(1, max(0, (proxy.size.height - state.barHeight) / range))
             VStack(spacing: 0) {
-                if reveal < 0.1 {
+                if reveal < (contour.floating ? 0.3 : 0.1) {
                     if let playback = media.playback, playback.playing {
                         PlayerView(playback: playback, media: media, accent: accent, compact: true,
                                    activateCompact: activateCompact, scrubChanged: scrubChanged,
                                    showWaveform: prefs.showWaveform,
-                                   clickToOpen: prefs.trigger == .click)
+                                   clickToOpen: prefs.trigger == .click, floating: contour.floating)
                             .frame(height: state.barHeight)
+                            .opacity(state.playerOpacity * (contour.floating ? 1 - reveal / 0.3 : 1))
+                            .allowsHitTesting(state.playerOpacity > 0.8 && !state.expanded)
                     } else {
                         // No visible controls while idle, even with glass or a populated shelf.
                         Button(action: activateCompact) {
@@ -79,6 +81,7 @@ struct IslandView: View {
                 } else {
                     header
                         .frame(height: state.hasCutout ? state.barHeight : state.headerHeight)
+                        .opacity(contour.floating ? min(1, (reveal - 0.3) / 0.5) : 1)
                     if state.hasCutout { tabs.frame(height: IslandLayout.tabHeight) }
                     Group {
                         switch state.visibleSection {
@@ -114,11 +117,12 @@ struct IslandView: View {
         .background {
             if state.expanded || media.playback?.playing == true {
                 IslandSurface(preferences: prefs)
+                    .overlay(.black.opacity(state.expanded ? 0 : 1 - state.playerOpacity))
             } else {
                 Color.black
             }
         }
-        .clipShape(shape)
+        .clipShape(contour.shape)
         .preferredColorScheme(.dark)
     }
 

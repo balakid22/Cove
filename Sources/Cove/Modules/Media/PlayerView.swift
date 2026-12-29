@@ -9,11 +9,14 @@ struct PlayerView: View {
     let scrubChanged: (Bool) -> Void
     let showWaveform: Bool
     var clickToOpen = false
+    var floating = false
     private var track: Track { playback.track }
 
     var body: some View {
         Group {
-            if compact {
+            if compact && floating {
+                islandPlayer
+            } else if compact {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         Button(action: activateCompact) {
@@ -67,6 +70,36 @@ struct PlayerView: View {
         .foregroundStyle(.white)
     }
 
+    // The seek strip starts after the cover to clear the pill's curved end.
+    private var islandPlayer: some View {
+        HStack(spacing: 12) {
+            ZStack(alignment: .bottomLeading) {
+                Button(action: activateCompact) {
+                    HStack(spacing: 9) {
+                        cover(32)
+                        titles
+                            .padding(.bottom, 9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(clickToOpen ? "Open Cove" : "Keep Cove open")
+                progress
+                    .padding(.leading, 41)
+                    .padding(.bottom, 3)
+            }
+            if showWaveform && playback.playing {
+                Waveform(input: media.waveform, color: accent, compact: true)
+            }
+            Transport(playback: playback, media: media, compact: true)
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 12)
+        .frame(minWidth: IslandLayout.islandPlayerWidth)
+    }
+
     private var progress: some View {
         ProgressStrip(playback: playback, media: media, accent: accent,
                       compact: compact, scrubChanged: scrubChanged)
@@ -86,7 +119,7 @@ struct PlayerView: View {
     }
 
     private func cover(_ size: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: compact ? 5 : 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: compact ? (floating ? 8 : 5) : 12, style: .continuous)
         return ZStack {
             if let artwork = media.artwork {
                 Image(decorative: artwork, scale: 1).resizable().scaledToFill()

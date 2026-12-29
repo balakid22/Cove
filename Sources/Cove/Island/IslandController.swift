@@ -13,8 +13,8 @@ final class IslandController {
     private var scrubbing = false
     private var pending: Task<Void, Never>?
     private var timer: Timer?
-    private var progress = 0.0
-    private var velocity = 0.0
+    private var expansion = Motion()
+    private var activity = Motion()
     private var gesture = TrackpadGesture()
     private var presentationObservation: NSKeyValueObservation?
     private var presenting = false
@@ -28,6 +28,7 @@ final class IslandController {
         self.media = media
         self.shelf = shelf
         applyModules(previous: nil)
+        activity = Motion(value: playerTarget)
         let host = IslandHost(rootView: IslandView(settings: settings, state: state, media: media, shelf: shelf,
             showSection: { [weak self] in self?.showSection($0) },
             finishTyping: { [weak self] in self?.panel.finishTyping() },
@@ -48,7 +49,7 @@ final class IslandController {
         dropView.canEnter = { [weak self] in self?.canAcceptFiles == true }
         dropView.canShowAirDrop = { [weak self] in
             guard let self else { return false }
-            return self.progress >= 0.98 && self.state.showingShelf
+            return self.expansion.value >= 0.98 && self.state.showingShelf
         }
         dropView.onTarget = { [weak self] target, direct in self?.targetChanged(target, direct: direct) }
         dropView.onDrop = { [weak self] target, urls in self?.acceptDrop(target, urls: urls) ?? false }
@@ -64,8 +65,15 @@ final class IslandController {
             if !self.shelf.busy { self.syncPointer() }
         }
         media.availabilityChanged = { [weak self] in
-            self?.render()
-            self?.syncPointer()
+            guard let self else { return }
+            if self.settings.values.form == .island, !self.state.expanded,
+               self.layout != nil, self.activity.value != self.playerTarget {
+                self.animate()
+            } else {
+                self.activity = Motion(value: self.playerTarget)
+                self.render()
+            }
+            self.syncPointer()
         }
         settings.onChange = { [weak self] previous in
             guard let self else { return }
@@ -75,7 +83,11 @@ final class IslandController {
                 self.configureFullscreen()
             }
             self.gesture = TrackpadGesture()
-            self.render()
+            if previous.form != prefs.form {
+                self.finish()
+            } else {
+                self.render()
+            }
             self.syncPointer()
         }
     }
@@ -142,7 +154,7 @@ final class IslandController {
             panel.finishTyping()
             state.target = nil
             if !state.pinned && !shelf.busy { state.expanded = false }
-            finish(at: state.expanded ? 1 : 0)
+            finish()
             panel.orderOut(nil)
         } else {
             if presenting && !panel.isVisible { panel.orderFrontRegardless() }
@@ -152,7 +164,6 @@ final class IslandController {
 
     func position(on display: NSScreen) {
         layout = IslandLayout(display: display)
-        state.hasCutout = (layout?.cutoutWidth ?? 0) > 0
         render()
         configureFullscreen()
     }
@@ -204,8 +215,11 @@ final class IslandController {
     func pointerMoved(_ point: CGPoint) {
         // AppKit window coordinates start at the bottom. Hover over the cover
         // or text to expand. Leave the seek and transport targets stationary.
-        let controls = media.playback?.playing == true && !state.expanded &&
-            (point.x >= panel.frame.width / 2 || point.y <= 12)
+        let width = panel.frame.width
+        let protectedArea = settings.values.form == .island
+            ? point.x >= width - 112 || (point.y <= 15 && point.x >= 50)
+            : point.x >= width / 2 || point.y <= 12
+        let controls = media.playback?.playing == true && !state.expanded && protectedArea
         guard controls != overControls else { return }
         overControls = controls
         if inside { hoverChanged(true) }
@@ -283,30 +297,49 @@ final class IslandController {
         guard state.expanded != expanded else { return }
         if expanded { loadNotebookIfNeeded() } else { panel.finishTyping() }
         state.expanded = expanded
+        animate()
+    }
+
+    // Opening the panel and starting a track can interrupt one another.
+    // Sample both axes on the same clock and preserve their individual speeds.
+    private struct Motion {
+        var value = 0.0
+        var velocity = 0.0
+
+        func sample(_ spring: Spring, to target: Double, at t: Double) -> Motion {
+            let delta = target - value
+            return Motion(value: value + spring.value(target: delta, initialVelocity: velocity, time: t),
+                          velocity: spring.velocity(target: delta, initialVelocity: velocity, time: t))
+        }
+    }
+
+    private var playerTarget: Double { media.playback?.playing == true ? 1 : 0 }
+
+    private func animate() {
         timer?.invalidate()
-        let target = expanded ? 1.0 : 0.0
+        let target = state.expanded ? 1.0 : 0.0
         if hiddenForFullscreen || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            finish(at: target)
+            finish()
             return
         }
 
-        // Sample one SwiftUI spring for both the actual hit area and visible panel.
         let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
         let start = ProcessInfo.processInfo.systemUptime
-        let origin = progress
-        let initialVelocity = velocity
+        let origin = expansion
+        let playerOrigin = activity
+        let playerDestination = playerTarget
         let tick = Timer(timeInterval: 1 / 60.0, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             MainActor.assumeIsolated {
                 let t = ProcessInfo.processInfo.systemUptime - start
                 if t >= spring.settlingDuration {
-                    self.finish(at: target)
+                    self.finish()
                     return
                 }
-                self.progress = origin + spring.value(target: target - origin,
-                                                        initialVelocity: initialVelocity, time: t)
-                self.velocity = spring.velocity(target: target - origin,
-                                                initialVelocity: initialVelocity, time: t)
+                self.expansion = origin.sample(spring, to: target, at: t)
+                if self.settings.values.form == .island, playerDestination == self.playerTarget {
+                    self.activity = playerOrigin.sample(spring, to: playerDestination, at: t)
+                }
                 self.render()
             }
         }
@@ -314,11 +347,11 @@ final class IslandController {
         RunLoop.main.add(tick, forMode: .common)
     }
 
-    private func finish(at target: Double) {
+    private func finish() {
         timer?.invalidate()
         timer = nil
-        progress = target
-        velocity = 0
+        expansion = Motion(value: state.expanded ? 1 : 0)
+        activity = Motion(value: playerTarget)
         render()
     }
 
@@ -326,8 +359,13 @@ final class IslandController {
         guard let layout else { return }
         let prefs = settings.values
         let hasTrack = media.playback != nil
-        let playing = media.playback?.playing == true
-        let height = layout.frame(prefs, progress: 0, hasTrack: hasTrack, playing: playing).height
+        let floating = prefs.form == .island
+        if panel.hasShadow != floating { panel.hasShadow = floating }
+        let wrapped = layout.wrapsCutout(prefs)
+        if state.hasCutout != wrapped { state.hasCutout = wrapped }
+        let visibility = floating ? min(1, max(0, (activity.value - 0.66) / 0.34)) : 1
+        if state.playerOpacity != visibility { state.playerOpacity = visibility }
+        let height = layout.frame(prefs, progress: 0, playerProgress: activity.value).height
         if state.barHeight != height { state.barHeight = height }
         let section = state.visibleSection
         media.showWaveform(prefs.showWaveform && prefs.isEnabled(.player) &&
@@ -335,7 +373,8 @@ final class IslandController {
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         panel.inputHeight = state.expanded && section.acceptsText
             ? IslandLayout.contentHeight(for: section, hasTrack: hasTrack) : 0
-        let frame = layout.frame(prefs, progress: progress, hasTrack: hasTrack, section: section, playing: playing)
+        let frame = layout.frame(prefs, progress: expansion.value, hasTrack: hasTrack,
+                                 section: section, playerProgress: activity.value)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 }
