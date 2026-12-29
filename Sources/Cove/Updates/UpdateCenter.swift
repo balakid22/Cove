@@ -39,7 +39,7 @@ import Observation
     init(defaults: UserDefaults, version: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) {
         self.defaults = defaults
         installed = version.flatMap(CoveVersion.init)
-        checkOnLaunch = defaults.bool(forKey: "updates.checkOnLaunch")
+        checkOnLaunch = defaults.object(forKey: "updates.checkOnLaunch") as? Bool ?? true
         includeBetas = defaults.object(forKey: "updates.includeBetas") as? Bool ?? true
         lastCheck = defaults.object(forKey: "updates.lastCheck") as? Date
     }

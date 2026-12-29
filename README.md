@@ -7,8 +7,8 @@
 <p align="center">A mini player, file shelf and scratchpad at the top of your Mac’s display.</p>
 
 <p align="center">
-  <a href="https://github.com/balakid22/Cove/releases/download/v0.12.0/Cove-0.12.0-arm64.dmg"><strong>Download the Apple silicon beta</strong></a> ·
-  <a href="https://github.com/balakid22/Cove/releases/tag/v0.12.0">Release notes</a> ·
+  <a href="https://github.com/balakid22/Cove/releases/download/v0.12.1/Cove-0.12.1-arm64.dmg"><strong>Download the Apple silicon beta</strong></a> ·
+  <a href="https://github.com/balakid22/Cove/releases/tag/v0.12.1">Release notes</a> ·
   <a href="GUIDE.md">User guide</a> ·
   <a href="DEVELOPMENT.md">Build from source</a>
 </p>
@@ -18,7 +18,7 @@
   <img src="Docs/IslandExpanded.png" width="460" alt="Expanded Dynamic Island with artwork, seek bar and six tabs">
 </p>
 
-**New in 0.12.0** · Turn on **Check for updates when Cove opens** in [**Settings → Updates**](Docs/Updates.png) to see new GitHub releases in the Dynamic Island or classic notch. This option starts off. Click **View** to review an update before downloading it.
+**New in 0.12.1** · Cove now checks GitHub for updates at launch by default. If you previously turned this off, it stays off. Click **View** in the Dynamic Island or classic notch to review an update, or change **Check for updates when Cove opens** in [**Settings → Updates**](Docs/Updates.png).
 
 Choose **Dynamic Island** from the wave menu to turn the classic notch into a floating black pill. It grows into a mini player during playback. Hover over the song title to open the full panel, or choose a click or two-finger swipe in Settings.
 
@@ -26,15 +26,15 @@ Switch back to **Notch** at any time under [Settings → Appearance → Shape](D
 
 ## Install
 
-**Cove 0.12.0 is a public beta for Apple silicon Macs running macOS 14 or later.** The optional live waveform requires macOS 14.2 or later.
+**Cove 0.12.1 is a public beta for Apple silicon Macs running macOS 14 or later.** The optional live waveform requires macOS 14.2 or later.
 
 Save temporary shelf attachments to Finder before updating. Restarting Cove clears the shelf and clipboard history.
 
-**On 0.11.0**, open **Settings → Updates**, leave **Include public betas** on, and click **Check for Updates**. Choose **Update and Restart**.
+**On 0.11.0 or 0.12.0**, open **Settings → Updates**, turn on **Include public betas**, and click **Check for Updates**. Choose **Update and Restart**.
 
 **For a new install or an upgrade from 0.10.0 or earlier**, quit any running copy of Cove and follow these steps.
 
-1. Download [Cove-0.12.0-arm64.dmg](https://github.com/balakid22/Cove/releases/download/v0.12.0/Cove-0.12.0-arm64.dmg) and open the disk image.
+1. Download [Cove-0.12.1-arm64.dmg](https://github.com/balakid22/Cove/releases/download/v0.12.1/Cove-0.12.1-arm64.dmg) and open the disk image.
 2. Drag **Cove** into **Applications**, then eject the disk image.
 3. Open Cove from Applications. Look for the wave in the menu bar. Choose **Settings → Behavior → Launch at Login** if you want Cove to start when you sign in.
 
@@ -44,14 +44,14 @@ Save temporary shelf attachments to Finder before updating. Restarting Cove clea
 <details>
 <summary>Check the downloaded disk image</summary>
 
-Run these commands in Terminal if you saved both the disk image and its [SHA-256 checksum](https://github.com/balakid22/Cove/releases/download/v0.12.0/Cove-0.12.0-arm64.dmg.sha256) in Downloads.
+Run these commands in Terminal if you saved both the disk image and its [SHA-256 checksum](https://github.com/balakid22/Cove/releases/download/v0.12.1/Cove-0.12.1-arm64.dmg.sha256) in Downloads.
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c Cove-0.12.0-arm64.dmg.sha256
+shasum -a 256 -c Cove-0.12.1-arm64.dmg.sha256
 ```
 
-The command should print `Cove-0.12.0-arm64.dmg: OK`. If it fails, do not open the file. This check compares the file with the published download. It does not verify the developer’s identity.
+The command should print `Cove-0.12.1-arm64.dmg: OK`. If it fails, do not open the file. This check compares the file with the published download. It does not verify the developer’s identity.
 
 </details>
 
@@ -81,7 +81,7 @@ The basic island, file shelf, notes and local checklist work without connecting 
 | Calendar and Reminders | Separate full-access requests. Cove reads events and can create or complete reminders when you ask. |
 | Clipboard | Off at launch. Captured items stay in memory until cleared or Cove quits. Image text recognition runs locally. |
 | Notes and Shelf | Notes and checklist items autosave as unencrypted JSON in `~/Library/Application Support/Cove`. Shelf references clear on quit. Save any temporary attachments to Finder first. |
-| Updates | Cove checks GitHub on request and, if enabled, once each time Cove starts. It downloads a release only after confirmation and verifies the DMG using Cove’s embedded public key. |
+| Updates | By default, Cove checks GitHub once each time it starts, including at login. You can turn this off in Settings → Updates and check manually. Cove downloads a release only after confirmation and verifies the DMG using its embedded public key. |
 
 macOS handles volume, mute and brightness. Cove does not need Accessibility access.
 
@@ -100,7 +100,7 @@ With Swift 6 and a recent macOS SDK installed, run the following from a checkout
 ```sh
 swift test
 make app
-open dist/0.12.0/Cove.app
+open dist/0.12.1/Cove.app
 ```
 
 See [Development](DEVELOPMENT.md) for packaging and test details. Cove is available under the [MIT License](LICENSE).

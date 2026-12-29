@@ -9,7 +9,7 @@ Use a Mac with Swift 6 and a macOS 15.4 or newer SDK. The deployment target is m
 ```sh
 swift test
 make package
-open dist/0.12.0/Cove.app
+open dist/0.12.1/Cove.app
 ```
 
 The [Makefile](Makefile) builds for the current Mac, adds [Info.plist](Resources/Info.plist) and the app icon, signs the app ad hoc and checks its signature. This local development build runs outside App Sandbox. Launch the bundled app for Automation testing. An ad hoc rebuild may require renewed consent. Use a stable signing identity before distribution. To work in Xcode, open Package.swift. Quit the previous instance from the wave menu before rebuilding the same app path.
@@ -176,7 +176,7 @@ The shelf works with files dropped or chosen by the user. It requests no Full Di
 
 [GitHubUpdates.swift](Sources/Cove/Updates/GitHubUpdates.swift) reads the [public releases list](https://docs.github.com/en/rest/releases/releases#list-releases) on demand or once at launch if enabled. Both checks include prereleases by default. The newest numeric `vMAJOR.MINOR.PATCH` tag above the installed version wins. Only the expected Apple silicon DMG and a 64-byte detached signature enable direct installation. Cove checks the archive with [CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519/signing) and compares GitHub’s SHA-256 digest when present.
 
-[UpdateCenter.swift](Sources/Cove/Updates/UpdateCenter.swift) stores the opt-in flag in `updates.checkOnLaunch`. Only a successful launch check that finds a newer release triggers an island notice. [IslandController.swift](Sources/Cove/Island/IslandController.swift) waits until the compact island is visible and free of interaction before showing it. The View button opens Updates in Settings.
+[UpdateCenter.swift](Sources/Cove/Updates/UpdateCenter.swift) uses `updates.checkOnLaunch` to store the user's choice. A missing key defaults to true starting in 0.12.1. An explicit false still disables launch checks after an upgrade. Only a successful launch check that finds a newer release triggers an island notice. [IslandController.swift](Sources/Cove/Island/IslandController.swift) waits until the compact island is visible and free of interaction before showing it. The View button opens Updates in Settings.
 
 [UpdateInstaller.swift](Sources/Cove/Updates/UpdateInstaller.swift) mounts the verified image read-only and stages a copy on the installation volume. It validates the app signature, identifier, executable, version, increasing build number, minimum OS, architecture and embedded update key. It exchanges the bundles atomically and rolls back if the replacement fails to launch. No privileged helper is installed.
 
@@ -188,7 +188,7 @@ version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 COVE_TEST_DMG="$PWD/dist/Cove-$version-arm64.dmg" swift test
 ```
 
-Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.0 they are `Cove-0.12.0-arm64.dmg`, `Cove-0.12.0-arm64.dmg.sha256` and `Cove-0.12.0-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
+Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.1 they are `Cove-0.12.1-arm64.dmg`, `Cove-0.12.1-arm64.dmg.sha256` and `Cove-0.12.1-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
 
 [SignUpdate.swift](Tools/SignUpdate.swift) is a developer tool. The official private key stays in the maintainer’s login Keychain. A missing or mismatched key stops signing. Anyone can still run `make package` for a local build. Forks should change the repository, bundle identifier and Keychain identifiers before creating a separate key with the signing tool’s `--setup` option. If the signing key is lost, existing clients need a manual install to trust a new key.
 

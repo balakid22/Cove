@@ -90,8 +90,7 @@ private let releases = Data(#"""
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
-    let sample = UpdateCenter(defaults: defaults, version: "0.12.0")
-    sample.checkOnLaunch = true
+    let sample = UpdateCenter(defaults: defaults, version: "0.12.1")
     let previewStore = SettingsStore(defaults: defaults, updates: sample)
     let previewMedia = MediaCenter(defaults: defaults)
     let previewIsland = IslandController(settings: previewStore, media: previewMedia, openSettings: {})
@@ -162,15 +161,32 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     try CoveRelease.newest(in: releases, after: version, includeBetas: betas)
 }
 
-@Test @MainActor func launchCheckIsOptInAndHonorsReleasePreferences() async throws {
+@Test @MainActor func launchCheckDefaultsOnAndRespectsSavedOptOut() async throws {
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let first = UpdateCenter(defaults: defaults, version: "0.10.0")
-    first.checkAtLaunch { _,_ in Issue.record("Automatic checks should be off"); return nil }
-    #expect(!first.checkOnLaunch && first.phase == .idle)
+    #expect(first.checkOnLaunch && first.includeBetas)
+    first.checkAtLaunch(using: fixtureCheck)
+    try await waitForUpdate { !first.working }
+    guard case .available = first.phase else { Issue.record("Expected an automatic check"); return }
+
+    first.checkOnLaunch = false
+    let next = UpdateCenter(defaults: defaults, version: "0.10.0")
+    next.checkAtLaunch { _,_ in Issue.record("Automatic checks should be off"); return nil }
+    #expect(!next.checkOnLaunch && next.phase == .idle)
+    next.check(using: fixtureCheck)
+    try await waitForUpdate { !next.working }
+    guard case .available = next.phase else { Issue.record("Manual checks should still work"); return }
+    #expect(!next.checkOnLaunch)
+}
+
+@Test @MainActor func launchCheckHonorsReleasePreferences() async throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let first = UpdateCenter(defaults: defaults, version: "0.10.0")
     first.includeBetas = false
-    first.checkOnLaunch = true
     let second = UpdateCenter(defaults: defaults, version: "0.10.0")
     #expect(second.checkOnLaunch && !second.includeBetas)
     var notices = [CoveRelease]()
@@ -199,7 +215,6 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     defer { defaults.removePersistentDomain(forName: name) }
     let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
     updates.launchNotice = { if $0 != nil { Issue.record("Unexpected notice") } }
-    updates.checkOnLaunch = true
     updates.checkAtLaunch { version, beta in
         try? await Task.sleep(for: .milliseconds(100))
         return try await fixtureCheck(version, beta)
@@ -227,7 +242,6 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
-    updates.checkOnLaunch = true
     let store = SettingsStore(defaults: defaults, updates: updates)
     store.values.form = form
     store.values.hoverDelay = 0
@@ -263,7 +277,6 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
-    updates.checkOnLaunch = true
     let store = SettingsStore(defaults: defaults, updates: updates)
     store.values.trigger = .click
     store.values.duration = 0.18

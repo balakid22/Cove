@@ -6,7 +6,9 @@
 
 On 0.10.0 or older, [install the new beta](README.md#install) manually once. Starting in 0.11.0, use **wave menu → Settings → Updates → Check for Updates**. You can check without a GitHub account. Turn off **Include public betas** if you want stable releases only.
 
-In 0.12.0 and later, turn on **Check for updates when Cove opens** in [Settings → Updates](Docs/Updates.png) to check GitHub once each time Cove starts, including at login. This option starts off. Both manual and automatic checks follow your beta preference.
+Starting in 0.12.1, Cove checks GitHub once each time it starts, including at login, unless you’ve turned off **Check for updates when Cove opens** in [Settings → Updates](Docs/Updates.png). Cove keeps your saved choice across updates. Both manual and automatic checks follow your beta preference.
+
+If you’re on 0.12.0 and haven’t enabled automatic checks, use **Check for Updates** with **Include public betas** on to find 0.12.1.
 
 When the launch check finds a newer version, the Dynamic Island or classic notch shows a notice for eight seconds. Hover to keep it visible. Click **View** to open Updates or **×** to dismiss it. You can return to Updates later. Cove waits for your confirmation before downloading anything.
 

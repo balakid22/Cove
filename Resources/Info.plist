@@ -8,8 +8,8 @@
     <key>CFBundleIconFile</key><string>Cove.icns</string>
     <key>CFBundleIdentifier</key><string>local.cove.island</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.12.0</string>
-    <key>CFBundleVersion</key><string>15</string>
+    <key>CFBundleShortVersionString</key><string>0.12.1</string>
+    <key>CFBundleVersion</key><string>16</string>
     <key>CoveUpdatePublicKey</key><string>yhIbzf0Gpa4tU0kXxJzmfQFf810WbsQTja44ISzT03g=</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>Cove measures the selected music player’s output for the live waveform. No microphone is used and no audio is saved or shared.</string>
