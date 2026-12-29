@@ -1,5 +1,7 @@
 # Using Cove
 
+**Trouble opening Cove?** Follow the illustrated setup and troubleshooting guide in [English](TROUBLESHOOTING.md) or [Filipino](Docs/Troubleshooting/Filipino.md).
+
 [Download and install](README.md#install) · [Mini Player](#mini-player) · [File Shelf](#file-shelf-and-airdrop) · [Productivity](#calendar-and-productivity) · [Customization](#customize-cove)
 
 ## Check for updates

@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/balakid22/Cove/releases/download/v0.12.4/Cove-0.12.4-arm64.dmg"><strong>Download the Apple silicon beta</strong></a> ·
   <a href="https://github.com/balakid22/Cove/releases/tag/v0.12.4">Release notes</a> ·
+  <a href="TROUBLESHOOTING.md">Troubleshooting</a> ·
   <a href="GUIDE.md">User guide</a> ·
   <a href="DEVELOPMENT.md">Build from source</a>
 </p>
@@ -29,6 +30,8 @@ Switch back to **Notch** at any time under [Settings → Appearance → Shape](D
 ## Install
 
 **Cove 0.12.4 is a public beta for Apple silicon Macs running macOS 14 or later.** The optional live waveform requires macOS 14.2 or later.
+
+**Cove won’t open?** Match the warning on your Mac to the screenshots in the [English guide](TROUBLESHOOTING.md) or [gabay sa Filipino](Docs/Troubleshooting/Filipino.md). If macOS reports damage or malware, [stop here](TROUBLESHOOTING.md#damage-or-malware-alert).
 
 Save temporary shelf attachments to Finder before updating. Restarting Cove clears the shelf and clipboard history.
 
