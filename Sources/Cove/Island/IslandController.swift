@@ -15,6 +15,12 @@ final class IslandController {
     private var timer: Timer?
     private var expansion = Motion()
     private var activity = Motion()
+    private var notice = Motion()
+    private var queuedUpdate: CoveRelease?
+    private var showingUpdate = false
+    private var noticeTimeout: Task<Void, Never>?
+    private let noticeDuration: Duration
+    private let openSettings: () -> Void
     private var gesture = TrackpadGesture()
     private var presentationObservation: NSKeyValueObservation?
     private var presenting = false
@@ -22,11 +28,20 @@ final class IslandController {
 
     init(settings: SettingsStore, media: MediaCenter = MediaCenter(), shelf: FileShelf = FileShelf(),
          productivity: Productivity = Productivity(),
+         noticeDuration: Duration = .seconds(8),
          openSettings: @escaping () -> Void) {
         state = IslandState(productivity: productivity)
         self.settings = settings
         self.media = media
         self.shelf = shelf
+        self.noticeDuration = noticeDuration
+        self.openSettings = openSettings
+        settings.updates.launchNotice = { [weak self] release in
+            guard let self else { return }
+            self.queuedUpdate = release
+            if release == nil { self.dismissUpdate() }
+            else { self.presentUpdateIfReady() }
+        }
         applyModules(previous: nil)
         activity = Motion(value: playerTarget)
         let host = IslandHost(rootView: IslandView(settings: settings, state: state, media: media, shelf: shelf,
@@ -34,7 +49,9 @@ final class IslandController {
             finishTyping: { [weak self] in self?.panel.finishTyping() },
             scrubChanged: { [weak self] in self?.scrubbingChanged($0) },
             activateCompact: { [weak self] in self?.activateCompact() },
-            togglePin: { [weak self] in self?.togglePin() }, openSettings: openSettings))
+            togglePin: { [weak self] in self?.togglePin() }, openSettings: openSettings,
+            reviewUpdate: { [weak self] in self?.reviewUpdate() },
+            dismissUpdate: { [weak self] in self?.dismissUpdate() }))
         host.installTracking()
         host.hover = { [weak self] in self?.hoverChanged($0) }
         host.move = { [weak self] in self?.pointerMoved($0) }
@@ -115,6 +132,7 @@ final class IslandController {
         guard let screen = NSScreen.screens.first(where: {
             CGDisplayIsBuiltin($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 ?? 0) != 0
         }) ?? NSScreen.screens.first else {
+            deferUpdate()
             layout = nil
             presenting = false
             media.showWaveform(false)
@@ -148,6 +166,7 @@ final class IslandController {
         guard layout != nil else { return }
         hiddenForFullscreen = settings.values.hideInFullscreen && options.contains(.fullScreen)
         if hiddenForFullscreen {
+            deferUpdate()
             pending?.cancel()
             inside = false
             gesture = TrackpadGesture()
@@ -280,6 +299,11 @@ final class IslandController {
     func hoverChanged(_ entered: Bool) {
         inside = entered
         pending?.cancel()
+        if state.updateNotice != nil {
+            scheduleDismissal()
+            return
+        }
+        if !entered { presentUpdateIfReady() }
         guard mayTransition, state.expanded != entered else { return }
         let prefs = settings.values
         if entered && (overControls || prefs.trigger != .hover) { return }
@@ -293,8 +317,55 @@ final class IslandController {
         }
     }
 
+    // Never steal an editor, a drag, or a playback control from the pointer.
+    // A queued notice gets its full reading time once the island is available.
+    private func presentUpdateIfReady() {
+        guard let release = queuedUpdate, layout != nil, mayTransition, !inside,
+              !state.expanded, expansion.value == 0, state.updateNotice == nil else { return }
+        queuedUpdate = nil
+        pending?.cancel()
+        state.updateNotice = release
+        showingUpdate = true
+        animate()
+        scheduleDismissal()
+    }
+
+    private func scheduleDismissal() {
+        noticeTimeout?.cancel()
+        guard showingUpdate, !inside else { return }
+        noticeTimeout = Task { [weak self, noticeDuration] in
+            do { try await Task.sleep(for: noticeDuration) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.dismissUpdate()
+        }
+    }
+
+    private func deferUpdate() {
+        guard let release = state.updateNotice else { return }
+        if showingUpdate { queuedUpdate = release }
+        noticeTimeout?.cancel()
+        showingUpdate = false
+        state.updateNotice = nil
+        notice = Motion()
+    }
+
+    func dismissUpdate() {
+        guard showingUpdate else { return }
+        noticeTimeout?.cancel()
+        showingUpdate = false
+        animate()
+    }
+
+    func reviewUpdate() {
+        guard showingUpdate else { return }
+        dismissUpdate()
+        settings.selectedPage = .updates
+        openSettings()
+    }
+
     private func setExpanded(_ expanded: Bool) {
         guard state.expanded != expanded else { return }
+        if expanded { deferUpdate() }
         if expanded { loadNotebookIfNeeded() } else { panel.finishTyping() }
         state.expanded = expanded
         animate()
@@ -328,6 +399,8 @@ final class IslandController {
         let origin = expansion
         let playerOrigin = activity
         let playerDestination = playerTarget
+        let noticeOrigin = notice
+        let noticeDestination = showingUpdate ? 1.0 : 0.0
         let tick = Timer(timeInterval: 1 / 60.0, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             MainActor.assumeIsolated {
@@ -337,6 +410,7 @@ final class IslandController {
                     return
                 }
                 self.expansion = origin.sample(spring, to: target, at: t)
+                self.notice = noticeOrigin.sample(spring, to: noticeDestination, at: t)
                 if self.settings.values.form == .island, playerDestination == self.playerTarget {
                     self.activity = playerOrigin.sample(spring, to: playerDestination, at: t)
                 }
@@ -352,7 +426,10 @@ final class IslandController {
         timer = nil
         expansion = Motion(value: state.expanded ? 1 : 0)
         activity = Motion(value: playerTarget)
+        notice = Motion(value: showingUpdate ? 1 : 0)
+        if !showingUpdate { state.updateNotice = nil }
         render()
+        presentUpdateIfReady()
     }
 
     private func render() {
@@ -365,6 +442,8 @@ final class IslandController {
         if state.hasCutout != wrapped { state.hasCutout = wrapped }
         let visibility = floating ? min(1, max(0, (activity.value - 0.66) / 0.34)) : 1
         if state.playerOpacity != visibility { state.playerOpacity = visibility }
+        let opacity = min(1, max(0, (notice.value - 0.55) / 0.45))
+        if state.noticeOpacity != opacity { state.noticeOpacity = opacity }
         let height = layout.frame(prefs, progress: 0, playerProgress: activity.value).height
         if state.barHeight != height { state.barHeight = height }
         let section = state.visibleSection
@@ -374,7 +453,7 @@ final class IslandController {
         panel.inputHeight = state.expanded && section.acceptsText
             ? IslandLayout.contentHeight(for: section, hasTrack: hasTrack) : 0
         let frame = layout.frame(prefs, progress: expansion.value, hasTrack: hasTrack,
-                                 section: section, playerProgress: activity.value)
+                                 section: section, playerProgress: activity.value, noticeProgress: notice.value)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 }

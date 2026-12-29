@@ -16,8 +16,11 @@ Both shapes stay black when idle or paused. Hover over Cove to expand,
 then click the pin to keep it open. Use the gear to customize Cove.
 
 UPDATES
-Starting with 0.11.0, open Settings → Updates → Check for Updates.
-Click Update and Restart to install a signed update from GitHub.
+In Settings → Updates, enable Check for updates when Cove opens to
+check GitHub once per launch. This option starts off. A notice in
+the notch or Dynamic Island lets you review a new version.
+You can also click Check for Updates at any time.
+Choose Update and Restart to install a signed update from GitHub.
 Save temporary files to Finder and remove them from the shelf first.
 Public betas are included by default. Turn them off for stable releases.
 

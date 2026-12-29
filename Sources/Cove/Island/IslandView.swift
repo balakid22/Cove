@@ -27,6 +27,8 @@ enum IslandSection: String, CaseIterable, Codable {
     var pinned = false
     var barHeight: CGFloat = 26
     var playerOpacity = 1.0
+    var updateNotice: CoveRelease?
+    var noticeOpacity = 0.0
     var expanded = false
     var hasCutout = false
     var section: IslandSection = .player
@@ -50,6 +52,8 @@ struct IslandView: View {
     let activateCompact: () -> Void
     let togglePin: () -> Void
     let openSettings: () -> Void
+    let reviewUpdate: () -> Void
+    let dismissUpdate: () -> Void
 
     var body: some View {
         let prefs = settings.values
@@ -60,7 +64,14 @@ struct IslandView: View {
             let range = state.headerHeight - state.barHeight + details
             let reveal = min(1, max(0, (proxy.size.height - state.barHeight) / range))
             VStack(spacing: 0) {
-                if reveal < (contour.floating ? 0.3 : 0.1) {
+                if let release = state.updateNotice {
+                    IslandUpdateNotice(release: release, accent: accent,
+                                       review: reviewUpdate, dismiss: dismissUpdate)
+                        .frame(height: IslandLayout.noticeHeight)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
+                        .opacity(state.noticeOpacity)
+                        .allowsHitTesting(state.noticeOpacity > 0.85)
+                } else if reveal < (contour.floating ? 0.3 : 0.1) {
                     if let playback = media.playback, playback.playing {
                         PlayerView(playback: playback, media: media, accent: accent, compact: true,
                                    activateCompact: activateCompact, scrubChanged: scrubChanged,
@@ -115,7 +126,9 @@ struct IslandView: View {
             }
         }
         .background {
-            if state.expanded || media.playback?.playing == true {
+            if state.updateNotice != nil {
+                IslandSurface(preferences: prefs)
+            } else if state.expanded || media.playback?.playing == true {
                 IslandSurface(preferences: prefs)
                     .overlay(.black.opacity(state.expanded ? 0 : 1 - state.playerOpacity))
             } else {
@@ -182,6 +195,46 @@ struct IslandView: View {
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct IslandUpdateNotice: View {
+    let release: CoveRelease
+    let accent: Color
+    let review: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: review) {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 26, weight: .medium)).foregroundStyle(accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Cove \(release.version.description)").font(.headline)
+                        Text(release.beta ? "Public beta available" : "Update available")
+                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.72))
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("View").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(accent).padding(.horizontal, 13).padding(.vertical, 6)
+                        .background(accent.opacity(0.15), in: Capsule())
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint("Open Updates in Cove Settings")
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(width: 30, height: 32).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Dismiss update notice")
+            .help("Dismiss")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .padding(.leading, 16).padding(.trailing, 10)
     }
 }
 

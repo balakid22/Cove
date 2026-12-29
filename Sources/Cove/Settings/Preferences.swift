@@ -152,6 +152,7 @@ struct Preferences: Codable, Equatable {
     private static let key = "island.preferences.v1"
     let loginItem: LoginItem
     let updates: UpdateCenter
+    var selectedPage = SettingsPage.general
     private let defaults: UserDefaults
     @ObservationIgnored var onChange: ((Preferences) -> Void)?
     var values: Preferences {

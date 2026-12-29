@@ -90,7 +90,8 @@ private let releases = Data(#"""
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
-    let sample = UpdateCenter(defaults: defaults, version: "0.11.0")
+    let sample = UpdateCenter(defaults: defaults, version: "0.12.0")
+    sample.checkOnLaunch = true
     let previewStore = SettingsStore(defaults: defaults, updates: sample)
     let previewMedia = MediaCenter(defaults: defaults)
     let previewIsland = IslandController(settings: previewStore, media: previewMedia, openSettings: {})
@@ -147,4 +148,141 @@ func signedUpdateDiskImage() async throws {
     #expect(throws: UpdateError.incompatible) {
         try UpdateInstaller(installed: file, build: currentBuild, key: key).validate(staged, version: version)
     }
+}
+
+@MainActor private func waitForUpdate(_ condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(4)
+    while !condition() && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    try #require(condition())
+}
+
+private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
+    try CoveRelease.newest(in: releases, after: version, includeBetas: betas)
+}
+
+@Test @MainActor func launchCheckIsOptInAndHonorsReleasePreferences() async throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let first = UpdateCenter(defaults: defaults, version: "0.10.0")
+    first.checkAtLaunch { _,_ in Issue.record("Automatic checks should be off"); return nil }
+    #expect(!first.checkOnLaunch && first.phase == .idle)
+    first.includeBetas = false
+    first.checkOnLaunch = true
+    let second = UpdateCenter(defaults: defaults, version: "0.10.0")
+    #expect(second.checkOnLaunch && !second.includeBetas)
+    var notices = [CoveRelease]()
+    second.launchNotice = { if let release = $0 { notices.append(release) } }
+    second.checkAtLaunch(using: fixtureCheck)
+    try await waitForUpdate { !second.working }
+    #expect(second.phase == .current && notices.isEmpty)
+    second.checkAtLaunch { _,_ in Issue.record("Duplicate check"); return nil }
+    #expect(!second.working)
+    second.includeBetas = true
+    second.check(using: fixtureCheck)
+    try await waitForUpdate { !second.working }
+    #expect(notices.isEmpty)
+    let third = UpdateCenter(defaults: defaults, version: "0.10.0")
+    third.launchNotice = second.launchNotice
+    third.checkAtLaunch(using: fixtureCheck)
+    try await waitForUpdate { !third.working }
+    #expect(notices.count == 1 && notices.first?.version.description == "0.11.0")
+    third.checkAtLaunch { _,_ in Issue.record("Already checked"); return nil }
+    #expect(!third.working)
+}
+
+@Test @MainActor func launchCheckDisabledMidRequestAndOfflineAreQuiet() async throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
+    updates.launchNotice = { if $0 != nil { Issue.record("Unexpected notice") } }
+    updates.checkOnLaunch = true
+    updates.checkAtLaunch { version, beta in
+        try? await Task.sleep(for: .milliseconds(100))
+        return try await fixtureCheck(version, beta)
+    }
+    #expect(updates.phase == .checking)
+    updates.checkOnLaunch = false
+    try await Task.sleep(for: .milliseconds(160))
+    #expect(updates.phase == .idle && updates.lastCheck == nil)
+    let next = UpdateCenter(defaults: defaults, version: "0.10.0")
+    #expect(!next.checkOnLaunch)
+    next.launchNotice = updates.launchNotice
+    next.checkOnLaunch = true
+    next.checkAtLaunch { _,_ in throw URLError(.notConnectedToInternet) }
+    try await waitForUpdate { !next.working }
+    #expect(next.lastCheck == nil)
+    next.check(using: fixtureCheck)
+    try await waitForUpdate { !next.working }
+    #expect(next.lastCheck != nil)
+}
+
+@Test(arguments: Preferences.Form.allCases)
+@MainActor func islandUpdateNoticeOpensSettingsAndRestoresCompactSize(form: Preferences.Form) async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
+    updates.checkOnLaunch = true
+    let store = SettingsStore(defaults: defaults, updates: updates)
+    store.values.form = form
+    store.values.hoverDelay = 0
+    store.values.hideInFullscreen = true
+    var opened = 0
+    let island = IslandController(settings: store, media: MediaCenter(defaults: defaults)) { opened += 1 }
+    island.position(on: try #require(NSScreen.screens.first))
+    let compact = island.panel.frame
+    island.updateVisibility(.fullScreen)
+    updates.checkAtLaunch(using: fixtureCheck)
+    try await waitForUpdate { !updates.working }
+    #expect(island.state.updateNotice == nil && opened == 0)
+    island.updateVisibility([])
+    island.hoverChanged(false)
+    try await waitForUpdate { island.state.noticeOpacity >= 0.99 && island.panel.frame.width == 352 }
+    #expect(island.panel.frame.maxY == compact.maxY)
+    #expect(island.panel.frame.height >= IslandLayout.noticeHeight)
+    #expect(island.state.updateNotice?.version.description == "0.11.0")
+    try recordIfRequested(try #require(island.panel.contentView), as: form == .island ? "IslandUpdate" : "NotchUpdate")
+    island.hoverChanged(true)
+    try await Task.sleep(for: .milliseconds(40))
+    #expect(!island.state.expanded && !island.state.pinned)
+    island.reviewUpdate()
+    #expect(store.selectedPage == .updates && opened == 1)
+    try await waitForUpdate { island.state.updateNotice == nil }
+    #expect(island.panel.frame == compact && !updates.working)
+    guard case .available = updates.phase else { Issue.record("Review must not install"); return }
+}
+
+@Test @MainActor func islandUpdateNoticeWaitsForInteractionAndTimesOut() async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
+    updates.checkOnLaunch = true
+    let store = SettingsStore(defaults: defaults, updates: updates)
+    store.values.trigger = .click
+    store.values.duration = 0.18
+    let island = IslandController(settings: store, media: MediaCenter(defaults: defaults),
+                                  noticeDuration: .milliseconds(180)) { Issue.record("Unexpected Settings") }
+    island.position(on: try #require(NSScreen.screens.first))
+    island.hoverChanged(false)
+    let original = island.panel.frame
+    island.targetChanged(.shelf, direct: true)
+    updates.checkAtLaunch(using: fixtureCheck)
+    try await waitForUpdate { !updates.working }
+    #expect(island.state.expanded && island.state.updateNotice == nil)
+    island.targetChanged(nil, direct: false)
+    island.hoverChanged(false)
+    try await waitForUpdate { island.state.updateNotice != nil }
+    island.hoverChanged(true)
+    try await Task.sleep(for: .milliseconds(350))
+    #expect(island.state.updateNotice != nil && !island.state.expanded)
+    island.hoverChanged(false)
+    try await waitForUpdate { island.state.updateNotice == nil }
+    #expect(island.panel.frame == original)
 }

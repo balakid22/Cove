@@ -107,6 +107,7 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             FileHandle.standardOutput.write(Data((result + "\n").utf8))
         }
         island.show()
+        settings.updates.checkAtLaunch()
         if settings.values.isEnabled(.player) { media.start() }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake),
             name: NSWorkspace.didWakeNotification, object: nil)

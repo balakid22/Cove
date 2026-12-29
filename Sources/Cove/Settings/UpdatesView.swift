@@ -39,6 +39,8 @@ struct UpdatesView: View {
             }
 
             Section {
+                Toggle("Check for updates when Cove opens", isOn: $updates.checkOnLaunch)
+                    .toggleStyle(.switch)
                 Toggle("Include public betas", isOn: $updates.includeBetas)
                     .toggleStyle(.switch).disabled(updates.working)
                 Link(destination: CoveRelease.releases) {
@@ -47,7 +49,9 @@ struct UpdatesView: View {
             } header: {
                 Text("Release preferences")
             } footer: {
-                Text("Cove checks GitHub only when you ask. It verifies the update signature before installation and restarts with your saved settings.")
+                Text(updates.checkOnLaunch
+                     ? "Cove checks GitHub once at launch, including at login. Click the notice in the notch or Dynamic Island to review an update. Downloads require your confirmation."
+                     : "Cove checks GitHub only when you ask. Enable launch checks to see a notice in the notch or Dynamic Island when a new version is available.")
             }
         }
         .formStyle(.grouped)

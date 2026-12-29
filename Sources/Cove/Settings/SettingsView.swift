@@ -22,7 +22,14 @@ struct SettingsView: View {
     let state: IslandState
     @Bindable var media: MediaCenter
     let togglePin: () -> Void
-    @ViewState var page = SettingsPage.general
+    init(store: SettingsStore, state: IslandState, media: MediaCenter,
+         togglePin: @escaping () -> Void, page: SettingsPage? = nil) {
+        self.store = store
+        self.state = state
+        self.media = media
+        self.togglePin = togglePin
+        if let page { store.selectedPage = page }
+    }
 
     func makeWindow() -> NSWindow {
         let host = NSHostingController(rootView: self)
@@ -70,9 +77,9 @@ struct SettingsView: View {
             Divider()
             VStack(spacing: 0) {
                 HStack {
-                    Text(page.rawValue).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text(store.selectedPage.rawValue).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    switch page {
+                    switch store.selectedPage {
                     case .general: Button("Reset Behavior") { store.values.resetBehavior() }
                     case .appearance: Button("Reset Appearance") { store.values.resetAppearance() }
                     case .modules: Button("Reset Order") { store.values.order = IslandSection.allCases }
@@ -83,7 +90,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 21)
                 .frame(height: 56)
                 Divider()
-                switch page {
+                switch store.selectedPage {
                 case .general: BehaviorSettings(store: store, state: state, togglePin: togglePin)
                 case .appearance: AppearanceSettings(store: store)
                 case .modules: ModuleSettings(store: store)
@@ -99,9 +106,9 @@ struct SettingsView: View {
     }
 
     private func tab(_ tab: SettingsPage) -> some View {
-        let selected = page == tab
+        let selected = store.selectedPage == tab
         return Button {
-            page = tab
+            store.selectedPage = tab
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: tab.icon)
@@ -183,7 +190,7 @@ struct SettingsView: View {
             if !store.values.isEnabled(.player) {
                 Section {
                     Text("Player is off. Enable it in Modules to resume your connections.")
-                    Button("Show Modules") { page = .modules }
+                    Button("Show Modules") { store.selectedPage = .modules }
                 }
             }
             Section {
