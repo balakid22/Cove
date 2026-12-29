@@ -40,12 +40,26 @@ struct IslandLayout {
         prefs.form == .notch && cutoutWidth > 0
     }
 
-    // A floating island sits entirely below a physical cutout. Only a docked
-    // notch needs space on either side of it and a second row for tabs.
     func frame(_ prefs: Preferences, progress: Double, hasTrack: Bool = false,
                section: IslandSection = .player, playerProgress: Double? = nil,
                noticeProgress: Double = 0) -> CGRect {
+        metrics(prefs, progress: progress, hasTrack: hasTrack, section: section,
+                playerProgress: playerProgress, noticeProgress: noticeProgress).frame
+    }
+
+    struct Metrics {
+        let frame: CGRect
+        let barHeight: CGFloat
+        let expandedWidth: CGFloat
+        let hasCutout: Bool
+    }
+
+    // Derive the panel and both layout endpoints in one pass per display tick.
+    // Only a docked notch needs room around the camera and a second row of tabs.
+    func metrics(_ prefs: Preferences, progress: Double, hasTrack: Bool, section: IslandSection,
+                 playerProgress: Double?, noticeProgress: Double) -> Metrics {
         let floating = prefs.form == .island
+        let wrapped = wrapsCutout(prefs)
         let gap = floating ? topInset + prefs.topGap : 0
         let baseWidth = floating ? prefs.width : max(prefs.width, cutoutWidth + 80)
         let baseHeight = floating ? prefs.height : max(prefs.height, topInset)
@@ -56,13 +70,17 @@ struct IslandLayout {
         let h = baseHeight + max(0, playerHeight - baseHeight) * activity
         let t = max(0, progress)
         let notice = max(0, noticeProgress)
-        let width = min(screen.width, (w + (max(460, w + 18) - w) * t + max(0, 352 - w) * notice).rounded())
-        let header = wrapsCutout(prefs) ? h + Self.tabHeight : max(h, Self.tabHeight)
+        let expanded = max(460, w + 18)
+        let width = min(screen.width, (w + (expanded - w) * t + max(0, 352 - w) * notice).rounded())
+        let header = wrapped ? h + Self.tabHeight : max(h, Self.tabHeight)
         let detail = Self.contentHeight(for: section, hasTrack: hasTrack)
-        let noticeHeight = Self.noticeHeight + (wrapsCutout(prefs) ? topInset : 0)
-        let height = min(max(0, screen.height - gap),
+        let noticeHeight = Self.noticeHeight + (wrapped ? topInset : 0)
+        let available = max(0, screen.height - gap)
+        let height = min(available,
                          (h + (header - h + detail) * t + max(0, noticeHeight - h) * notice).rounded())
-        return CGRect(x: screen.midX - width / 2, y: screen.maxY - gap - height,
-                      width: width, height: height)
+        let frame = CGRect(x: screen.midX - width / 2, y: screen.maxY - gap - height,
+                           width: width, height: height)
+        return Metrics(frame: frame, barHeight: min(available, h.rounded()),
+                       expandedWidth: min(screen.width, expanded.rounded()), hasCutout: wrapped)
     }
 }

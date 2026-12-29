@@ -170,7 +170,18 @@ final class FileShelf {
 // created by Cove. Existing user files are never added to the ownership map.
 @MainActor final class PromisedFiles {
     private let manager = FileManager.default
-    private var directories = Set<URL>()
+    private struct DirectoryID: Equatable {
+        let device: dev_t
+        let inode: ino_t
+
+        init?(_ folder: URL) {
+            var info = stat()
+            guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
+    }
+    private var directories: [URL: DirectoryID] = [:]
     private var owned: [URL: URL] = [:]
     private var transfers: [UUID: NSFilePromiseReceiver] = [:]
     private let queue = OperationQueue()
@@ -181,8 +192,14 @@ final class FileShelf {
         let folder = manager.temporaryDirectory.appendingPathComponent("Cove-\(UUID())", isDirectory: true)
         try manager.createDirectory(at: folder, withIntermediateDirectories: false,
                                     attributes: [.posixPermissions: 0o700])
-        directories.insert(folder)
+        guard let id = DirectoryID(folder) else { throw CocoaError(.fileWriteUnknown) }
+        directories[folder] = id
         return folder
+    }
+
+    private func owns(_ folder: URL) -> Bool {
+        guard let original = directories[folder] else { return false }
+        return DirectoryID(folder) == original
     }
 
     func receive(_ receivers: [NSFilePromiseReceiver],
@@ -195,7 +212,7 @@ final class FileShelf {
                 [weak self] url, error in
                 let ok = error == nil
                 Task { @MainActor in
-                    guard let self, self.directories.contains(folder) else { return }
+                    guard let self, self.directories[folder] != nil else { return }
                     self.transfers[id] = nil
                     onFile(ok ? self.claim(url, in: folder) : nil)
                 }
@@ -204,16 +221,17 @@ final class FileShelf {
     }
 
     func claim(_ url: URL, in folder: URL) -> URL? {
+        guard owns(folder), url.isFileURL else { return nil }
         let file = url.standardizedFileURL
-        guard directories.contains(folder), url.isFileURL,
-              file.deletingLastPathComponent().resolvingSymlinksInPath().path == folder.resolvingSymlinksInPath().path,
-              manager.fileExists(atPath: file.path) else { return nil }
+        guard file.deletingLastPathComponent().resolvingSymlinksInPath().path == folder.resolvingSymlinksInPath().path,
+              let type = try? manager.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType,
+              type == .typeRegular || type == .typeDirectory else { return nil }
         owned[file] = folder
         return file
     }
 
     func release(_ url: URL) {
-        guard let directory = owned.removeValue(forKey: url) else { return }
+        guard let directory = owned.removeValue(forKey: url), owns(directory) else { return }
         // Only delete a direct child of the generated temporary directory.
         let child = directory.appendingPathComponent(url.lastPathComponent)
         try? manager.removeItem(at: child)
@@ -222,7 +240,7 @@ final class FileShelf {
     func cleanup() {
         queue.cancelAllOperations()
         transfers.removeAll()
-        for directory in directories { try? manager.removeItem(at: directory) }
+        for directory in directories.keys where owns(directory) { try? manager.removeItem(at: directory) }
         directories.removeAll()
         owned.removeAll()
     }

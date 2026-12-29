@@ -486,24 +486,21 @@ final class IslandController {
         let hasTrack = media.playback != nil
         let floating = prefs.form == .island
         if panel.hasShadow != floating { panel.hasShadow = floating }
-        let wrapped = layout.wrapsCutout(prefs)
-        if state.hasCutout != wrapped { state.hasCutout = wrapped }
+        let section = state.visibleSection
+        let metrics = layout.metrics(prefs, progress: expansion.value, hasTrack: hasTrack,
+                                     section: section, playerProgress: activity.value, noticeProgress: notice.value)
+        if state.hasCutout != metrics.hasCutout { state.hasCutout = metrics.hasCutout }
         let visibility = floating ? min(1, max(0, (activity.value - 0.66) / 0.34)) : 1
         if state.playerOpacity != visibility { state.playerOpacity = visibility }
         let opacity = min(1, max(0, (notice.value - 0.55) / 0.45))
         if state.noticeOpacity != opacity { state.noticeOpacity = opacity }
-        let height = layout.frame(prefs, progress: 0, playerProgress: activity.value).height
-        if state.barHeight != height { state.barHeight = height }
-        let expandedWidth = layout.frame(prefs, progress: 1, playerProgress: activity.value).width
-        if state.expandedWidth != expandedWidth { state.expandedWidth = expandedWidth }
-        let section = state.visibleSection
+        if state.barHeight != metrics.barHeight { state.barHeight = metrics.barHeight }
+        if state.expandedWidth != metrics.expandedWidth { state.expandedWidth = metrics.expandedWidth }
         media.showWaveform(state.updateNotice == nil && prefs.showWaveform && prefs.isEnabled(.player) &&
             !hiddenForFullscreen && (!state.expanded || section == .player) &&
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         panel.inputHeight = state.expanded && section.acceptsText
             ? IslandLayout.contentHeight(for: section, hasTrack: hasTrack) : 0
-        let frame = layout.frame(prefs, progress: expansion.value, hasTrack: hasTrack,
-                                 section: section, playerProgress: activity.value, noticeProgress: notice.value)
-        if panel.frame != frame { panel.setFrame(frame, display: !isAnimating) }
+        if panel.frame != metrics.frame { panel.setFrame(metrics.frame, display: !isAnimating) }
     }
 }

@@ -92,8 +92,13 @@ enum Artwork {
     static let limit = 8 * 1024 * 1024
 
     static func thumbnail(_ data: Data) -> CGImage? {
+        // A small compressed response can describe a very large bitmap.
         guard !data.isEmpty, data.count <= limit,
-              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let fields = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = fields[kCGImagePropertyPixelWidth] as? Int,
+              let height = fields[kCGImagePropertyPixelHeight] as? Int,
+              (1...8192).contains(width), (1...8192).contains(height) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -103,36 +108,20 @@ enum Artwork {
     }
 
     static func accepts(_ url: URL) -> Bool {
-        guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
+        guard url.scheme == "https", let host = url.host?.lowercased(),
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }
         return ["scdn.co", "spotifycdn.com", "spotifycdn.net"].contains {
             host == $0 || host.hasSuffix("." + $0)
         }
     }
 
-    private final class CoverRedirects: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask,
-                        willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest,
-                        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
-            completionHandler(request.url.map(Artwork.accepts) == true ? request : nil)
-        }
-    }
-
-    private static let session = URLSession(configuration: .ephemeral, delegate: CoverRedirects(), delegateQueue: nil)
+    private static let session = BoundedDownload.session(timeout: 8, resourceTimeout: 20)
 
     static func download(_ url: URL) async -> CGImage? {
-        guard accepts(url) else { return nil }
-        do {
-            // Keep oversized responses off the Swift heap. Check the actual
-            // file size before mapping it, even when Content-Length is absent.
-            let (file, response) = try await session.download(for: URLRequest(url: url, timeoutInterval: 8))
-            defer { try? FileManager.default.removeItem(at: file) }
-            guard !Task.isCancelled, let http = response as? HTTPURLResponse,
-                  http.statusCode == 200, http.mimeType?.hasPrefix("image/") == true,
-                  let final = http.url, accepts(final),
-                  let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                  bytes > 0, bytes <= limit else { return nil }
-            return thumbnail(try Data(contentsOf: file, options: .mappedIfSafe))
-        } catch { return nil }
+        let request = URLRequest(url: url, timeoutInterval: 8)
+        guard let data = try? await BoundedDownload.fetch(request, using: session, limit: limit,
+                                                         imageOnly: true, allowed: accepts),
+              !Task.isCancelled else { return nil }
+        return thumbnail(data)
     }
 }

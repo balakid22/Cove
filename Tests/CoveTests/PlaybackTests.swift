@@ -50,7 +50,22 @@ private actor TestPlayer: PlayerClient {
     #expect(Artwork.accepts(try #require(URL(string: "https://i.scdn.co/image/xyz"))))
     #expect(!Artwork.accepts(try #require(URL(string: "http://i.scdn.co/image/xyz"))))
     #expect(!Artwork.accepts(try #require(URL(string: "https://other.example/a.png"))))
+    for address in ["https://i.scdn.co.example.org/a", "https://artist@i.scdn.co/a",
+                    "https://i.scdn.co:8080/a", "https://cdn.spotifycdn.com@other.example/a"] {
+        #expect(!Artwork.accepts(try #require(URL(string: address))))
+    }
     #expect(Artwork.thumbnail(Data([1,2,3])) == nil)
+}
+
+@Test func artworkBoundsBeforeThumbnailing() throws {
+    let fixture = NSBitmapImageRep(cgImage: try fixtureImage())
+    let valid = try #require(fixture.representation(using: .png, properties: [:]))
+    #expect(Artwork.thumbnail(valid)?.width == 192)
+    let strip = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8193, pixelsHigh: 1,
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    let oversize = try #require(strip.representation(using: .png, properties: [:]))
+    #expect(Artwork.thumbnail(oversize) == nil)
 }
 
 @Test @MainActor func playerSelectionAndCommands() async throws {
@@ -146,6 +161,27 @@ private actor TestPlayer: PlayerClient {
     #expect(frame.maxY == screen.maxY)
 }
 
+// The compact view shares a stack with the wider, preloaded toolbar.
+// Check both visible ends, since the NSPanel can be the right size even
+// when SwiftUI has laid out the player beyond its bounds.
+@MainActor private func checkCompactPlayer(_ content: NSView) throws {
+    content.layoutSubtreeIfNeeded()
+    let bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+    content.cacheDisplay(in: content.bounds, to: bitmap)
+    let scale = CGFloat(bitmap.pixelsWide) / content.bounds.width
+    var cover = 0, next = 0
+    for y in (bitmap.pixelsHigh / 3)..<(bitmap.pixelsHigh * 2 / 3) {
+        for x in Int(14 * scale)..<Int(34 * scale) {
+            if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+               c.redComponent > 0.5 && c.redComponent - c.blueComponent > 0.1 { cover += 1 }
+            if let c = bitmap.colorAt(x: bitmap.pixelsWide - 1 - x, y: y)?.usingColorSpace(.sRGB),
+               min(c.redComponent, c.greenComponent, c.blueComponent) > 0.85 { next += 1 }
+        }
+    }
+    #expect(cover > 10)
+    #expect(next > 10)
+}
+
 @Test @MainActor func miniPlayerWindows() async throws {
     _ = NSApplication.shared
     let name = UUID().uuidString
@@ -166,6 +202,7 @@ private actor TestPlayer: PlayerClient {
     #expect(panel.frame.width >= 316)
     #expect(media.waveform.source == nil)
     media.waveform.update([0.05, 0.26, 0.55, 0.11, 0.02, 0.008, 0.046, 0.12, 0.43, 0.07, 0.01, 0.004])
+    try checkCompactPlayer(content)
     try recordIfRequested(content, as: "PlayerCompact")
 
     island.pointerMoved(CGPoint(x: panel.frame.width - 30, y: 20))
@@ -319,6 +356,7 @@ private func fixtureImage() throws -> CGImage {
     #expect(panel.frame.size == CGSize(width: 322, height: 46))
     media.waveform.update([0.05, 0.26, 0.55, 0.11, 0.02, 0.008, 0.046, 0.12, 0.43, 0.07, 0.01, 0.004])
     #expect(panel.frame.maxY == idle.maxY && panel.frame.midX == idle.midX)
+    try checkCompactPlayer(content)
     try recordIfRequested(content, as: "IslandPlaying")
 
     store.values.trigger = .hover

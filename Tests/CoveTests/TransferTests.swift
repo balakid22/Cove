@@ -12,7 +12,8 @@ private final class UpdateProtocol: URLProtocol {
         let path = url.lastPathComponent
         let response = HTTPURLResponse(url: path == "unexpected" ? URL(string: "https://example.org")! : url,
                                        statusCode: Int(path) ?? 200, httpVersion: "HTTP/1.1",
-                                       headerFields: path == "large" ? ["Content-Length": "100"] : nil)!
+                                       headerFields: path == "large" ? ["Content-Length": "100"] :
+                                        ["Content-Type": path == "cover" ? "image/jpeg" : "text/html"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if path == "stall" { return }
         client?.urlProtocol(self, didLoad: Data([1,2]))
@@ -41,6 +42,20 @@ private func fixtureSession() -> URLSession {
     await #expect(throws: UpdateError.download) { try await get("404") }
     await #expect(throws: UpdateError.rateLimit) { try await get("403") }
     await #expect(throws: UpdateError.rateLimit) { try await get("429") }
+}
+
+@Test func artworkRequiresImageAndHonorsStreamingLimit() async throws {
+    let session = fixtureSession()
+    defer { session.invalidateAndCancel() }
+    func get(_ path: String, limit: Int = 4) async throws -> Data {
+        let url = URL(string: "https://i.scdn.co/image/")!.appending(path: path)
+        return try await BoundedDownload.fetch(URLRequest(url: url), using: session, limit: limit,
+                                               imageOnly: true, allowed: Artwork.accepts)
+    }
+    #expect(try await get("cover") == Data([1,2,3,4]))
+    await #expect(throws: BoundedDownload.Failure.self) { try await get("cover", limit: 3) }
+    await #expect(throws: BoundedDownload.Failure.self) { try await get("page") }
+    await #expect(throws: BoundedDownload.Failure.self) { try await get("unexpected") }
 }
 
 @Test(.timeLimit(.minutes(1))) func cancelStalledUpdateStream() async throws {

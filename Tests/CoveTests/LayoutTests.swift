@@ -14,6 +14,24 @@ import Testing
     }
 }
 
+@Test func layoutEndpointsStayStableDuringTransitions() {
+    for cutout: CGFloat in [0, 194] {
+        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                  topInset: cutout == 0 ? 0 : 37, cutoutWidth: cutout)
+        var prefs = Preferences()
+        for floating in [false, true] {
+            prefs.form = floating ? .island : .notch
+            for activity in [0.0, 0.33, 0.8, 1.0, 1.12] {
+                let metrics = layout.metrics(prefs, progress: 0.45, hasTrack: true, section: .calendar,
+                                             playerProgress: activity, noticeProgress: 0.2)
+                #expect(metrics.barHeight == layout.frame(prefs, progress: 0, playerProgress: activity).height)
+                #expect(metrics.expandedWidth == layout.frame(prefs, progress: 1, playerProgress: activity).width)
+                #expect(metrics.hasCutout == (!floating && cutout > 0))
+            }
+        }
+    }
+}
+
 @Test func hardwareClearance() {
     let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
                               topInset: 37, cutoutWidth: 192)

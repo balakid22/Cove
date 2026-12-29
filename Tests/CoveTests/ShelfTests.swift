@@ -90,6 +90,27 @@ private struct ShelfFixtures {
     #expect(!FileManager.default.fileExists(atPath: dir.path))
 }
 
+@Test @MainActor func promisedFilesRejectLinksAndReplacedDirectories() throws {
+    let fixtures = try ShelfFixtures()
+    defer { fixtures.clean() }
+    let manager = FileManager.default
+    let temp = PromisedFiles()
+    let dir = try temp.makeDirectory()
+    defer { try? manager.removeItem(at: dir) }
+    let link = dir.appendingPathComponent("Linked.txt")
+    try manager.createSymbolicLink(at: link, withDestinationURL: fixtures.files[1])
+    #expect(temp.claim(link, in: dir) == nil)
+    let delivered = dir.appendingPathComponent("Brief.txt")
+    try Data("Attachment".utf8).write(to: delivered)
+    let accepted = try #require(temp.claim(delivered, in: dir))
+    try manager.removeItem(at: dir)
+    try manager.createSymbolicLink(at: dir, withDestinationURL: fixtures.folder)
+    #expect(temp.claim(delivered, in: dir) == nil)
+    temp.release(accepted)
+    temp.cleanup()
+    #expect(try String(contentsOf: fixtures.files[1], encoding: .utf8) == "Cove sample document")
+}
+
 @Test @MainActor func unavailableAndCancelledSharesPreserveFiles() throws {
     _ = NSApplication.shared
     let fixtures = try ShelfFixtures()

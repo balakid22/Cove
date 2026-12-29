@@ -87,26 +87,10 @@ struct CoveRelease: Sendable, Equatable {
     }
 }
 
-private final class GitHubRedirects: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
-        completionHandler(GitHubUpdates.allowed(request.url) ? request : nil)
-    }
-}
-
 enum GitHubUpdates {
     static let maxImageSize = 32 * 1024 * 1024
     static let feed = URL(string: "https://api.github.com/repos/balakid22/Cove/releases?per_page=100")!
-    static let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.urlCache = nil
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.timeoutIntervalForRequest = 20
-        config.timeoutIntervalForResource = 120
-        return URLSession(configuration: config, delegate: GitHubRedirects(), delegateQueue: nil)
-    }()
+    static let session = BoundedDownload.session(timeout: 20, resourceTimeout: 120)
 
     static func allowed(_ url: URL?) -> Bool {
         guard let url, url.scheme == "https", let host = url.host,
@@ -116,60 +100,14 @@ enum GitHubUpdates {
     }
 
     static func fetch(_ url: URL, limit: Int, using session: URLSession = session) async throws -> Data {
-        guard allowed(url), limit > 0 else { throw UpdateError.invalid }
-        try Task.checkCancellation()
         var request = URLRequest(url: url)
         request.setValue("Cove-Update-Check", forHTTPHeaderField: "User-Agent")
-        let task = session.dataTask(with: request)
-        let (stream, sink) = AsyncThrowingStream<Data, Error>.makeStream()
-        task.delegate = Transfer(limit: limit, sink: sink)
-        defer { task.cancel() }
-        task.resume()
-        var result = Data()
-        for try await chunk in stream {
-            try Task.checkCancellation()
-            result.append(chunk)
-        }
-        try Task.checkCancellation()
-        return result
-    }
-
-    // One delegate per task. URLSession delivers the callbacks in order on
-    // its serial delegate queue. Count decoded bytes before buffering chunks,
-    // even if the server omitted Content-Length or compressed the response.
-    private final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-        private var remaining: Int
-        private let sink: AsyncThrowingStream<Data, Error>.Continuation
-
-        init(limit: Int, sink: AsyncThrowingStream<Data, Error>.Continuation) {
-            self.remaining = limit
-            self.sink = sink
-        }
-
-        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
-            guard let http = response as? HTTPURLResponse, allowed(http.url),
-                  http.statusCode == 200, response.expectedContentLength <= Int64(remaining) else {
-                let status = (response as? HTTPURLResponse)?.statusCode
-                sink.finish(throwing: status == 403 || status == 429 ? UpdateError.rateLimit : UpdateError.download)
-                completionHandler(.cancel)
-                return
-            }
-            completionHandler(.allow)
-        }
-
-        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-            guard data.count <= remaining else {
-                sink.finish(throwing: UpdateError.invalid)
-                dataTask.cancel()
-                return
-            }
-            remaining -= data.count
-            sink.yield(data)
-        }
-
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            sink.finish(throwing: error)
+        do {
+            return try await BoundedDownload.fetch(request, using: session, limit: limit) { allowed($0) }
+        } catch BoundedDownload.Failure.invalid {
+            throw UpdateError.invalid
+        } catch BoundedDownload.Failure.response(let status) {
+            throw status == 403 || status == 429 ? UpdateError.rateLimit : UpdateError.download
         }
     }
 

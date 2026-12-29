@@ -112,6 +112,9 @@ struct IslandView: View {
                     }
                     .frame(width: state.expandedWidth)
                     .scaleEffect(min(1, proxy.size.width / state.expandedWidth), anchor: .top)
+                    // A visual scale doesn't change layout. Keep the preloaded
+                    // toolbar from widening the compact player's proposal.
+                    .frame(width: proxy.size.width)
                     .opacity(min(1, max(0, (reveal - 0.3) / 0.5)))
                     .allowsHitTesting(state.expanded && reveal > 0.8)
                     .accessibilityHidden(!state.expanded)

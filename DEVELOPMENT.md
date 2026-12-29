@@ -9,7 +9,7 @@ Use a Mac with Swift 6 and a macOS 15.4 or newer SDK. The deployment target is m
 ```sh
 swift test
 make package
-open dist/0.12.3/Cove.app
+open dist/0.12.4/Cove.app
 ```
 
 The [Makefile](Makefile) builds for the current Mac, adds [Info.plist](Resources/Info.plist) and the app icon, signs the app ad hoc and checks its signature. This local development build runs outside App Sandbox. Launch the bundled app for Automation testing. An ad hoc rebuild may require renewed consent. Use a stable signing identity before distribution. To work in Xcode, open Package.swift. Quit the previous instance from the wave menu before rebuilding the same app path.
@@ -159,7 +159,7 @@ SettingSlider("Bounce", $store.values.bounce, 0...0.4, 0.01, "%", scale: 100)
 
 - [Playback.swift](Sources/Cove/Modules/Media/Playback.swift) contains the client contract, track identity, timestamp and duration conversion. Only playback positions advance between reads. Spotify's desktop interface [reports duration in milliseconds](https://community.spotify.com/forum/en/discussion/4537211/issue-with-applescript) while the position uses seconds.
 - [MediaCenter.swift](Sources/Cove/Modules/Media/MediaCenter.swift) persists connected players and source preference. Running players are queried every two seconds while playing or four seconds when idle. A control action triggers a fresh read. Quitting a player stops its task. Cove keeps no track history.
-- [AppleEvents.swift](Sources/Cove/Modules/Media/AppleEvents.swift) targets a running process with [Foundation Apple events](https://developer.apple.com/documentation/foundation/nsappleeventdescriptor/sendevent%28options%3Atimeout%3A%29). Only Connect asks for access. Background queries use the no-prompt option. [DesktopPlayer.swift](Sources/Cove/Modules/Media/DesktopPlayer.swift) uses the app-specific command suites and checks track identity before seeking. Music artwork comes from the local app. Spotify artwork comes from its cover URL via an ephemeral HTTPS session. Images are downsampled for display.
+- [AppleEvents.swift](Sources/Cove/Modules/Media/AppleEvents.swift) targets a running process with [Foundation Apple events](https://developer.apple.com/documentation/foundation/nsappleeventdescriptor/sendevent%28options%3Atimeout%3A%29). Only Connect asks for access. Background queries use the no-prompt option. [DesktopPlayer.swift](Sources/Cove/Modules/Media/DesktopPlayer.swift) uses the app-specific command suites and checks track identity before seeking. Music artwork comes from the local app. Spotify artwork comes from its cover URL via an ephemeral HTTPS session. The [download helper](Sources/Cove/App/BoundedDownload.swift) checks redirects and limits incoming Spotify artwork to 8 MiB. Cover art from either player must fit within 8192 × 8192 pixels before downsampling to 192 pixels on its longest side.
 - [PlayerView.swift](Sources/Cove/Modules/Media/PlayerView.swift) and [PlayerControls.swift](Sources/Cove/Modules/Media/PlayerControls.swift) share one playback model across layouts. The progress timeline runs at up to 4 Hz.
 - [PlayerAudioTap.swift](Sources/Cove/Modules/Media/PlayerAudioTap.swift) creates a private, unmuted [Core Audio process tap](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) for the selected player. The [filter bank](Sources/CoveMeter/CoveMeter.c) measures twelve bands per stereo channel and passes only their peaks to [LiveWaveform.swift](Sources/Cove/Modules/Media/LiveWaveform.swift) at about 30 Hz. Pausing, turning the setting off, hiding the player or switching sources tears down the previous tap. [Signal tests](Tests/CoveTests/WaveformTests.swift) cover frequency, level and silence.
 
@@ -189,7 +189,7 @@ version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 COVE_TEST_DMG="$PWD/dist/Cove-$version-arm64.dmg" swift test
 ```
 
-Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.3 they are `Cove-0.12.3-arm64.dmg`, `Cove-0.12.3-arm64.dmg.sha256` and `Cove-0.12.3-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
+Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.4 they are `Cove-0.12.4-arm64.dmg`, `Cove-0.12.4-arm64.dmg.sha256` and `Cove-0.12.4-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
 
 [SignUpdate.swift](Tools/SignUpdate.swift) is a developer tool. The official private key stays in the maintainer’s login Keychain. A missing or mismatched key stops signing. Anyone can still run `make package` for a local build. Forks should change the repository, bundle identifier and Keychain identifiers before creating a separate key with the signing tool’s `--setup` option. If the signing key is lost, existing clients need a manual install to trust a new key.
 
