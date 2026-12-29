@@ -181,7 +181,7 @@ private struct ShelfFixtures {
     #expect(island.state.target == .shelf)
     #expect(island.state.expanded)
     island.hoverChanged(false)
-    try await Task.sleep(for: .milliseconds(800))
+    try await waitForUI { !island.isAnimating }
     #expect(island.state.expanded)
     #expect(island.panel.frame.height == island.state.headerHeight + IslandLayout.shelfHeight)
     let gap: CGFloat = form == .island ? screen.safeAreaInsets.top + store.values.topGap : 0
@@ -208,11 +208,13 @@ private struct ShelfFixtures {
     #expect(shelf.files.count == 4)
     #expect(spy.batches.isEmpty)
     shelf.select(fixtures.files[0], extending: false)
-    try await Task.sleep(for: .milliseconds(800))
-    try recordIfRequested(view, as: prefix + "Shelf")
     func descendants(_ root: NSView) -> [NSView] {
         root.subviews.flatMap { [$0] + descendants($0) }
     }
+    try await waitForUI {
+        !island.isAnimating && descendants(view).compactMap { $0 as? FileDragView }.count == 4
+    }
+    try recordIfRequested(view, as: prefix + "Shelf")
     let cells = descendants(view).compactMap { $0 as? FileDragView }
     #expect(cells.count == 4)
     if let first = cells.first {
@@ -234,8 +236,7 @@ private struct ShelfFixtures {
     #expect(view.draggingEntered(sender) == .copy)
     #expect(view.draggingUpdated(sender) == .copy)
     #expect(view.performDragOperation(sender))
-    await Task.yield()
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitForUI { !spy.batches.isEmpty }
     #expect(spy.batches == [[item]])
     #expect(island.state.pinned)
     spy.finish?(nil)
@@ -246,7 +247,7 @@ private struct ShelfFixtures {
     #expect(island.state.expanded)
     shelf.setDraggingOut(false)
     island.hoverChanged(false)
-    try await Task.sleep(for: .milliseconds(240))
+    try await waitForUI { !island.state.expanded }
     #expect(!island.state.expanded)
     shelf.shutdown()
 }

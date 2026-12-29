@@ -90,7 +90,7 @@ private let releases = Data(#"""
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
-    let sample = UpdateCenter(defaults: defaults, version: "0.12.1")
+    let sample = UpdateCenter(defaults: defaults, version: "0.12.2")
     let previewStore = SettingsStore(defaults: defaults, updates: sample)
     let previewMedia = MediaCenter(defaults: defaults)
     let previewIsland = IslandController(settings: previewStore, media: previewMedia, openSettings: {})
@@ -149,14 +149,6 @@ func signedUpdateDiskImage() async throws {
     }
 }
 
-@MainActor private func waitForUpdate(_ condition: () -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(4)
-    while !condition() && ContinuousClock.now < deadline {
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    try #require(condition())
-}
-
 private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     try CoveRelease.newest(in: releases, after: version, includeBetas: betas)
 }
@@ -168,7 +160,7 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     let first = UpdateCenter(defaults: defaults, version: "0.10.0")
     #expect(first.checkOnLaunch && first.includeBetas)
     first.checkAtLaunch(using: fixtureCheck)
-    try await waitForUpdate { !first.working }
+    try await waitForUI { !first.working }
     guard case .available = first.phase else { Issue.record("Expected an automatic check"); return }
 
     first.checkOnLaunch = false
@@ -176,7 +168,7 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     next.checkAtLaunch { _,_ in Issue.record("Automatic checks should be off"); return nil }
     #expect(!next.checkOnLaunch && next.phase == .idle)
     next.check(using: fixtureCheck)
-    try await waitForUpdate { !next.working }
+    try await waitForUI { !next.working }
     guard case .available = next.phase else { Issue.record("Manual checks should still work"); return }
     #expect(!next.checkOnLaunch)
 }
@@ -192,18 +184,18 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     var notices = [CoveRelease]()
     second.launchNotice = { if let release = $0 { notices.append(release) } }
     second.checkAtLaunch(using: fixtureCheck)
-    try await waitForUpdate { !second.working }
+    try await waitForUI { !second.working }
     #expect(second.phase == .current && notices.isEmpty)
     second.checkAtLaunch { _,_ in Issue.record("Duplicate check"); return nil }
     #expect(!second.working)
     second.includeBetas = true
     second.check(using: fixtureCheck)
-    try await waitForUpdate { !second.working }
+    try await waitForUI { !second.working }
     #expect(notices.isEmpty)
     let third = UpdateCenter(defaults: defaults, version: "0.10.0")
     third.launchNotice = second.launchNotice
     third.checkAtLaunch(using: fixtureCheck)
-    try await waitForUpdate { !third.working }
+    try await waitForUI { !third.working }
     #expect(notices.count == 1 && notices.first?.version.description == "0.11.0")
     third.checkAtLaunch { _,_ in Issue.record("Already checked"); return nil }
     #expect(!third.working)
@@ -228,10 +220,10 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     next.launchNotice = updates.launchNotice
     next.checkOnLaunch = true
     next.checkAtLaunch { _,_ in throw URLError(.notConnectedToInternet) }
-    try await waitForUpdate { !next.working }
+    try await waitForUI { !next.working }
     #expect(next.lastCheck == nil)
     next.check(using: fixtureCheck)
-    try await waitForUpdate { !next.working }
+    try await waitForUI { !next.working }
     #expect(next.lastCheck != nil)
 }
 
@@ -244,30 +236,36 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     let updates = UpdateCenter(defaults: defaults, version: "0.10.0")
     let store = SettingsStore(defaults: defaults, updates: updates)
     store.values.form = form
+    store.values.showWaveform = true
     store.values.hoverDelay = 0
     store.values.hideInFullscreen = true
     var opened = 0
-    let island = IslandController(settings: store, media: MediaCenter(defaults: defaults)) { opened += 1 }
+    let media = MediaCenter(defaults: defaults)
+    let island = IslandController(settings: store, media: media) { opened += 1 }
     island.position(on: try #require(NSScreen.screens.first))
+    let waveformBefore = media.waveformVisible
     let compact = island.panel.frame
     island.updateVisibility(.fullScreen)
     updates.checkAtLaunch(using: fixtureCheck)
-    try await waitForUpdate { !updates.working }
+    try await waitForUI { !updates.working }
     #expect(island.state.updateNotice == nil && opened == 0)
     island.updateVisibility([])
     island.hoverChanged(false)
-    try await waitForUpdate { island.state.noticeOpacity >= 0.99 && island.panel.frame.width == 352 }
+    try await waitForUI { island.state.updateNotice != nil && !island.isAnimating }
+    #expect(island.state.noticeOpacity >= 0.99 && island.panel.frame.width == 352)
     #expect(island.panel.frame.maxY == compact.maxY)
     #expect(island.panel.frame.height >= IslandLayout.noticeHeight)
     #expect(island.state.updateNotice?.version.description == "0.11.0")
+    #expect(!media.waveformVisible)
     try recordIfRequested(try #require(island.panel.contentView), as: form == .island ? "IslandUpdate" : "NotchUpdate")
     island.hoverChanged(true)
     try await Task.sleep(for: .milliseconds(40))
     #expect(!island.state.expanded && !island.state.pinned)
     island.reviewUpdate()
     #expect(store.selectedPage == .updates && opened == 1)
-    try await waitForUpdate { island.state.updateNotice == nil }
+    try await waitForUI { island.state.updateNotice == nil }
     #expect(island.panel.frame == compact && !updates.working)
+    #expect(media.waveformVisible == waveformBefore)
     guard case .available = updates.phase else { Issue.record("Review must not install"); return }
 }
 
@@ -287,15 +285,21 @@ private let fixtureCheck: UpdateCenter.Fetch = { version, betas in
     let original = island.panel.frame
     island.targetChanged(.shelf, direct: true)
     updates.checkAtLaunch(using: fixtureCheck)
-    try await waitForUpdate { !updates.working }
+    try await waitForUI { !updates.working }
     #expect(island.state.expanded && island.state.updateNotice == nil)
     island.targetChanged(nil, direct: false)
     island.hoverChanged(false)
-    try await waitForUpdate { island.state.updateNotice != nil }
+    try await waitForUI { island.state.updateNotice != nil }
     island.hoverChanged(true)
     try await Task.sleep(for: .milliseconds(350))
     #expect(island.state.updateNotice != nil && !island.state.expanded)
     island.hoverChanged(false)
-    try await waitForUpdate { island.state.updateNotice == nil }
+    // Resyncing an already absent pointer should not keep the notice alive.
+    let deadline = ContinuousClock.now + .seconds(3)
+    while island.state.updateNotice != nil && ContinuousClock.now < deadline {
+        island.hoverChanged(false)
+        try await Task.sleep(for: .milliseconds(40))
+    }
+    #expect(island.state.updateNotice == nil)
     #expect(island.panel.frame == original)
 }

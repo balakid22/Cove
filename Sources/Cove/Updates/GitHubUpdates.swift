@@ -115,24 +115,62 @@ enum GitHubUpdates {
                 "objects.githubusercontent.com"].contains(host)
     }
 
-    static func fetch(_ url: URL, limit: Int) async throws -> Data {
-        guard allowed(url) else { throw UpdateError.invalid }
+    static func fetch(_ url: URL, limit: Int, using session: URLSession = session) async throws -> Data {
+        guard allowed(url), limit > 0 else { throw UpdateError.invalid }
+        try Task.checkCancellation()
         var request = URLRequest(url: url)
         request.setValue("Cove-Update-Check", forHTTPHeaderField: "User-Agent")
-        let (stream, response) = try await session.bytes(for: request)
-        defer { stream.task.cancel() }
-        guard let http = response as? HTTPURLResponse, allowed(http.url) else { throw UpdateError.download }
-        if http.statusCode == 403 || http.statusCode == 429 { throw UpdateError.rateLimit }
-        guard http.statusCode == 200, response.expectedContentLength <= Int64(limit) else {
-            throw UpdateError.download
-        }
-        var result = Data(capacity: max(0, Int(response.expectedContentLength)))
-        for try await byte in stream {
-            guard result.count < limit else { throw UpdateError.invalid }
-            result.append(byte)
+        let task = session.dataTask(with: request)
+        let (stream, sink) = AsyncThrowingStream<Data, Error>.makeStream()
+        task.delegate = Transfer(limit: limit, sink: sink)
+        defer { task.cancel() }
+        task.resume()
+        var result = Data()
+        for try await chunk in stream {
+            try Task.checkCancellation()
+            result.append(chunk)
         }
         try Task.checkCancellation()
         return result
+    }
+
+    // One delegate per task. URLSession delivers the callbacks in order on
+    // its serial delegate queue. Count decoded bytes before buffering chunks,
+    // even if the server omitted Content-Length or compressed the response.
+    private final class Transfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private var remaining: Int
+        private let sink: AsyncThrowingStream<Data, Error>.Continuation
+
+        init(limit: Int, sink: AsyncThrowingStream<Data, Error>.Continuation) {
+            self.remaining = limit
+            self.sink = sink
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+            guard let http = response as? HTTPURLResponse, allowed(http.url),
+                  http.statusCode == 200, response.expectedContentLength <= Int64(remaining) else {
+                let status = (response as? HTTPURLResponse)?.statusCode
+                sink.finish(throwing: status == 403 || status == 429 ? UpdateError.rateLimit : UpdateError.download)
+                completionHandler(.cancel)
+                return
+            }
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard data.count <= remaining else {
+                sink.finish(throwing: UpdateError.invalid)
+                dataTask.cancel()
+                return
+            }
+            remaining -= data.count
+            sink.yield(data)
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            sink.finish(throwing: error)
+        }
     }
 
     static func check(after installed: CoveVersion, includeBetas: Bool) async throws -> CoveRelease? {
@@ -143,6 +181,7 @@ enum GitHubUpdates {
     static func download(_ release: CoveRelease, publicKey: Data) async throws -> Data {
         guard let size = release.imageSize, (1...maxImageSize).contains(size) else { throw UpdateError.invalid }
         let signature = try await fetch(release.signature, limit: 64)
+        guard signature.count == 64 else { throw UpdateError.invalid }
         let image = try await fetch(release.image, limit: size)
         try release.verify(image, signature: signature, publicKey: publicKey)
         return image

@@ -309,7 +309,7 @@ private actor FixturePlanner: PlannerSource {
     let view = try #require(island.panel.contentView)
     island.togglePin()
     island.showSection(.calendar)
-    try await Task.sleep(for: .milliseconds(800))
+    try await waitForUI { !island.isAnimating }
     try recordIfRequested(view, as: "ConnectCalendar")
     await planner.connect(.calendar)
     try await Task.sleep(for: .milliseconds(80))

@@ -87,6 +87,20 @@ private actor TestPlayer: PlayerClient {
     #expect(media.enabled.isEmpty)
 }
 
+@Test @MainActor func seekingSurvivesReselectingTheCurrentPlayer() async throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let media = MediaCenter(defaults: defaults)
+    defer { media.suspend() }
+    media.attach(.music, client: TestPlayer(.music), requestAccess: true)
+    try await eventually { media.playback != nil }
+    media.perform(.seek(150), on: example(.music))
+    // Changing player preference can run selection before the next read.
+    media.preferred = .music
+    #expect(media.playback?.position == 150)
+}
+
 @Test @MainActor func deniedPlayerNeverStarts() async throws {
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
@@ -162,9 +176,7 @@ private actor TestPlayer: PlayerClient {
     try await Task.sleep(for: .milliseconds(120))
     #expect(!island.state.expanded)
     island.pointerMoved(CGPoint(x: 50, y: 22))
-    try await Task.sleep(for: .seconds(1))
-    // Offscreen window rendering can delay a final spring tick on the main actor.
-    try await eventually { panel.frame.height == island.state.headerHeight + IslandLayout.detailHeight }
+    try await waitForUI { island.state.expanded && !island.isAnimating }
     #expect(island.state.expanded)
     #expect(panel.frame.height == island.state.headerHeight + IslandLayout.detailHeight)
     try recordIfRequested(content, as: "PlayerExpanded")
@@ -303,8 +315,8 @@ private func fixtureImage() throws -> CGImage {
     try checkPill("IslandIdle")
     let client = TestPlayer(.spotify, image: try fixtureImage())
     media.attach(.spotify, client: client, requestAccess: true)
-    try await eventually { media.artwork != nil && panel.frame.size == CGSize(width: 322, height: 46) }
-    try await Task.sleep(for: .milliseconds(440))
+    try await waitForUI { media.artwork != nil && !island.isAnimating }
+    #expect(panel.frame.size == CGSize(width: 322, height: 46))
     media.waveform.update([0.05, 0.26, 0.55, 0.11, 0.02, 0.008, 0.046, 0.12, 0.43, 0.07, 0.01, 0.004])
     #expect(panel.frame.maxY == idle.maxY && panel.frame.midX == idle.midX)
     try recordIfRequested(content, as: "IslandPlaying")
@@ -324,14 +336,14 @@ private func fixtureImage() throws -> CGImage {
     try await eventually { !island.state.expanded }
     store.values.trigger = .click
     media.perform(.toggle, on: example(.spotify))
-    try await eventually { media.playback?.playing == false && panel.frame == idle }
-    try await Task.sleep(for: .milliseconds(440))
+    try await waitForUI { media.playback?.playing == false && !island.isAnimating }
+    #expect(panel.frame == idle)
     try checkPill("IslandPaused")
     media.perform(.toggle, on: example(.spotify))
     try await eventually { media.playback?.playing == true }
     island.activateCompact()
-    try await eventually { panel.frame.size == CGSize(width: 460, height: 218) }
-    try await Task.sleep(for: .milliseconds(440))
+    try await waitForUI { !island.isAnimating }
+    #expect(panel.frame.size == CGSize(width: 460, height: 218))
     #expect(island.state.expanded && panel.frame.maxY == idle.maxY)
     try recordIfRequested(content, as: "IslandExpanded")
 

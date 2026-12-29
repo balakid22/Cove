@@ -47,17 +47,22 @@ final class LiveWaveform {
                 return
             }
             var silent = 0
+            let liveStatus = "Live · \(next.player.name)"
             while !Task.isCancelled, self != nil, let levels = await sampler.read(revision: revision) {
                 guard !Task.isCancelled else { return }
                 let audible = levels.contains { $0.isFinite && $0 > 0.001 }
                 silent = audible ? 0 : silent + 1
                 if audible || silent == 1 || silent == 100 {
-                    let state = audible ? "Live · \(next.player.name)" : silent >= 100
+                    let state = audible ? liveStatus : silent >= 100
                         ? "No signal · Check audio access or try another track"
                         : "Listening for \(next.player.name)"
                     if self?.status != state { self?.status = state }
                 }
-                self?.update(levels)
+                // Keep sampling at full speed for the next beat, but skip
+                // filter and display work once all bands have decayed.
+                if audible || self?.spectrum.bands.contains(where: { $0 > 0 }) == true {
+                    self?.update(levels)
+                }
                 do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
             }
         }

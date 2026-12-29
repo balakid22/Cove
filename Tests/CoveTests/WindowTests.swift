@@ -20,7 +20,7 @@ import Testing
     try recordIfRequested(content, as: "Compact")
 
     island.togglePin()
-    try await Task.sleep(for: .seconds(1))
+    try await waitForUI { !island.isAnimating }
     let expanded = panel.frame
     #expect(expanded.maxY == compact.maxY)
     #expect(expanded.width > compact.width)
@@ -37,7 +37,7 @@ import Testing
     try recordIfRequested(form, as: "Settings")
 
     island.togglePin()
-    try await Task.sleep(for: .seconds(1))
+    try await waitForUI { !island.isAnimating }
     #expect(panel.frame == compact)
 }
 

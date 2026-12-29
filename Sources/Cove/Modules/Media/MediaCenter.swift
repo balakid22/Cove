@@ -14,7 +14,7 @@ enum Connection: String {
 @MainActor @Observable
 final class MediaCenter: NSObject {
     let waveform = LiveWaveform()
-    @ObservationIgnored private var waveformVisible = false
+    @ObservationIgnored private(set) var waveformVisible = false
 
     func showWaveform(_ visible: Bool) {
         guard waveformVisible != visible else { return }
@@ -237,9 +237,10 @@ final class MediaCenter: NSObject {
                 ?? (current?.playing == true ? current : nil)
                 ?? available.first(where: \.playing) ?? current ?? available.first
         }
-        // Ignore timestamp-only changes while paused.
+        // A poll from the other player can reselect the exact same sample.
+        // Only a new playing timestamp needs to resync the progress clock.
         if old != next?.track || playback?.position != next?.position ||
-            playback?.playing != next?.playing || next?.playing == true {
+            wasPlaying != next?.playing || (next?.playing == true && playback?.timestamp != next?.timestamp) {
             playback = next
         }
         syncWaveform()
@@ -270,7 +271,10 @@ final class MediaCenter: NSObject {
             guard track.canSeek, seconds.isFinite else { return }
             let value = min(track.duration, max(0, seconds))
             outgoing = .seek(value)
-            playback = Playback(track: track, playing: current.playing, position: value)
+            // Keep selection in sync until the player confirms the new position.
+            let pending = Playback(track: track, playing: current.playing, position: value)
+            samples[track.player] = pending
+            playback = pending
         }
         commandError = nil
         poll(track.player, client: client, after: outgoing, track: track)

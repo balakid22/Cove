@@ -13,6 +13,7 @@ final class IslandController {
     private var scrubbing = false
     private var pending: Task<Void, Never>?
     private var timer: Timer?
+    var isAnimating: Bool { timer != nil }
     private var expansion = Motion()
     private var activity = Motion()
     private var notice = Motion()
@@ -331,8 +332,12 @@ final class IslandController {
     }
 
     private func scheduleDismissal() {
-        noticeTimeout?.cancel()
-        guard showingUpdate, !inside else { return }
+        guard showingUpdate, !inside else {
+            cancelDismissal()
+            return
+        }
+        // Pointer resyncs from playback and settings must not renew the timer.
+        guard noticeTimeout == nil else { return }
         noticeTimeout = Task { [weak self, noticeDuration] in
             do { try await Task.sleep(for: noticeDuration) } catch { return }
             guard !Task.isCancelled else { return }
@@ -340,10 +345,15 @@ final class IslandController {
         }
     }
 
+    private func cancelDismissal() {
+        noticeTimeout?.cancel()
+        noticeTimeout = nil
+    }
+
     private func deferUpdate() {
         guard let release = state.updateNotice else { return }
         if showingUpdate { queuedUpdate = release }
-        noticeTimeout?.cancel()
+        cancelDismissal()
         showingUpdate = false
         state.updateNotice = nil
         notice = Motion()
@@ -351,7 +361,7 @@ final class IslandController {
 
     func dismissUpdate() {
         guard showingUpdate else { return }
-        noticeTimeout?.cancel()
+        cancelDismissal()
         showingUpdate = false
         animate()
     }
@@ -379,6 +389,7 @@ final class IslandController {
 
         func sample(_ spring: Spring, to target: Double, at t: Double) -> Motion {
             let delta = target - value
+            if delta == 0 && velocity == 0 { return self }
             return Motion(value: value + spring.value(target: delta, initialVelocity: velocity, time: t),
                           velocity: spring.velocity(target: delta, initialVelocity: velocity, time: t))
         }
@@ -395,6 +406,7 @@ final class IslandController {
         }
 
         let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
+        let settlingDuration = spring.settlingDuration
         let start = ProcessInfo.processInfo.systemUptime
         let origin = expansion
         let playerOrigin = activity
@@ -405,7 +417,7 @@ final class IslandController {
             guard let self else { timer.invalidate(); return }
             MainActor.assumeIsolated {
                 let t = ProcessInfo.processInfo.systemUptime - start
-                if t >= spring.settlingDuration {
+                if t >= settlingDuration {
                     self.finish()
                     return
                 }
@@ -447,7 +459,7 @@ final class IslandController {
         let height = layout.frame(prefs, progress: 0, playerProgress: activity.value).height
         if state.barHeight != height { state.barHeight = height }
         let section = state.visibleSection
-        media.showWaveform(prefs.showWaveform && prefs.isEnabled(.player) &&
+        media.showWaveform(state.updateNotice == nil && prefs.showWaveform && prefs.isEnabled(.player) &&
             !hiddenForFullscreen && (!state.expanded || section == .player) &&
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         panel.inputHeight = state.expanded && section.acceptsText
