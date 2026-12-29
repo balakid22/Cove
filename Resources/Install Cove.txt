@@ -1,0 +1,37 @@
+COVE
+A menu bar island for macOS 14 or later
+
+INSTALL
+1. If Cove is already open, save any temporary attachments from the shelf.
+   Quit the running copy from the wave menu. Quitting clears clipboard
+   history and the file shelf. Your saved notes and checklist stay on this Mac.
+2. Drag Cove into Applications. Eject this disk image.
+3. Open Cove from Applications. Look for the wave in the menu bar.
+   There is no Dock icon. Open Cove again to bring up Settings.
+
+GET STARTED
+The compact notch stays black when idle or paused. Hover at the top
+center to expand. Click the wave in the header to pin it. Use the gear
+to change triggers, colors, tabs or timing.
+
+To start Cove automatically after signing in, open the wave menu and
+turn on Settings → Behavior → Launch at Login. If macOS asks for approval,
+click Open Login Items and allow Cove. Turning the switch off keeps
+the current session running.
+
+Settings → Mini Player → Show waveform while playing uses live sound
+levels on macOS 14.2 or later. Allow System Audio Recording for this
+option. Cove uses only the selected player and saves no audio. Protected
+tracks can be silent. Turn the switch off to stop measuring sound.
+
+Music, Spotify, Calendar and Reminders connect only when you ask.
+Clipboard history starts off each session. macOS handles volume, mute
+and brightness. Cove does not require Accessibility access.
+
+PUBLIC BETA
+This build has an ad hoc signature. Apple has not notarized it. macOS
+may block it or ask for permissions again after an update. Keep your Mac’s
+security protections on. You can also review and build Cove from source.
+
+Source and feedback    https://github.com/balakid22/Cove
+License                MIT, included in LICENSE.txt

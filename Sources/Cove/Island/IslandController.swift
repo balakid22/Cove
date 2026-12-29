@@ -1,0 +1,341 @@
+import SwiftUI
+
+@MainActor
+final class IslandController {
+    let panel = IslandPanel()
+    let state: IslandState
+    private let settings: SettingsStore
+    private let media: MediaCenter
+    let shelf: FileShelf
+    private var layout: IslandLayout?
+    private var inside = false
+    private var overControls = false
+    private var scrubbing = false
+    private var pending: Task<Void, Never>?
+    private var timer: Timer?
+    private var progress = 0.0
+    private var velocity = 0.0
+    private var gesture = TrackpadGesture()
+    private var presentationObservation: NSKeyValueObservation?
+    private var presenting = false
+    private(set) var hiddenForFullscreen = false
+
+    init(settings: SettingsStore, media: MediaCenter = MediaCenter(), shelf: FileShelf = FileShelf(),
+         productivity: Productivity = Productivity(),
+         openSettings: @escaping () -> Void) {
+        state = IslandState(productivity: productivity)
+        self.settings = settings
+        self.media = media
+        self.shelf = shelf
+        applyModules(previous: nil)
+        let host = IslandHost(rootView: IslandView(settings: settings, state: state, media: media, shelf: shelf,
+            showSection: { [weak self] in self?.showSection($0) },
+            finishTyping: { [weak self] in self?.panel.finishTyping() },
+            scrubChanged: { [weak self] in self?.scrubbingChanged($0) },
+            activateCompact: { [weak self] in self?.activateCompact() },
+            togglePin: { [weak self] in self?.togglePin() }, openSettings: openSettings))
+        host.installTracking()
+        host.hover = { [weak self] in self?.hoverChanged($0) }
+        host.move = { [weak self] in self?.pointerMoved($0) }
+        panel.acceptsMouseMovedEvents = true
+        panel.handleGesture = { [weak self] in self?.handleGesture($0) ?? false }
+        panel.typingEnded = { [weak self] in
+            guard let self else { return }
+            self.state.productivity.notebook.save()
+            if !self.inside { self.hoverChanged(false) }
+        }
+        let dropView = ShelfDropView(content: host)
+        dropView.canEnter = { [weak self] in self?.canAcceptFiles == true }
+        dropView.canShowAirDrop = { [weak self] in
+            guard let self else { return false }
+            return self.progress >= 0.98 && self.state.showingShelf
+        }
+        dropView.onTarget = { [weak self] target, direct in self?.targetChanged(target, direct: direct) }
+        dropView.onDrop = { [weak self] target, urls in self?.acceptDrop(target, urls: urls) ?? false }
+        dropView.onPromises = { [weak self] receivers in
+            guard let self, self.canAcceptFiles, self.shelf.receive(receivers) else { return false }
+            self.showSection(.shelf)
+            return true
+        }
+        panel.contentView = dropView
+        shelf.interactionChanged = { [weak self] in
+            guard let self else { return }
+            self.pending?.cancel()
+            if !self.shelf.busy { self.syncPointer() }
+        }
+        media.availabilityChanged = { [weak self] in
+            self?.render()
+            self?.syncPointer()
+        }
+        settings.onChange = { [weak self] previous in
+            guard let self else { return }
+            let prefs = self.settings.values
+            if previous.hidden != prefs.hidden { self.applyModules(previous: previous) }
+            if previous.hideInFullscreen != prefs.hideInFullscreen, self.layout != nil {
+                self.configureFullscreen()
+            }
+            self.gesture = TrackpadGesture()
+            self.render()
+            self.syncPointer()
+        }
+    }
+
+    private func applyModules(previous: Preferences?) {
+        let prefs = settings.values
+        if !prefs.isEnabled(.shelf) { state.target = nil }
+        if previous == nil || !prefs.isEnabled(state.section) {
+            panel.finishTyping()
+            state.section = prefs.visibleSections.first ?? .player
+            if state.expanded { loadNotebookIfNeeded() }
+        }
+        if !prefs.isEnabled(.player) { media.suspend() }
+        else if previous?.isEnabled(.player) == false { media.start() }
+        if !prefs.isEnabled(.clipboard) { state.productivity.clipboard.pause() }
+        state.productivity.planner.setEnabled(prefs.isEnabled(.calendar), for: .calendar)
+        state.productivity.planner.setEnabled(prefs.isEnabled(.reminders), for: .reminders)
+    }
+
+    private func loadNotebookIfNeeded() {
+        if state.section == .notes || state.section == .reminders { state.productivity.notebook.load() }
+    }
+
+    func show() {
+        guard let screen = NSScreen.screens.first(where: {
+            CGDisplayIsBuiltin($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 ?? 0) != 0
+        }) ?? NSScreen.screens.first else {
+            layout = nil
+            presenting = false
+            media.showWaveform(false)
+            presentationObservation = nil
+            panel.orderOut(nil)
+            return
+        }
+        presenting = true
+        position(on: screen)
+    }
+
+    // Observe AppKit's active presentation only when needed. No global event
+    // tap, window enumeration, polling or Accessibility permission.
+    private func configureFullscreen() {
+        presentationObservation = nil
+        let autoHide = settings.values.hideInFullscreen
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
+                                    autoHide ? .fullScreenNone : .fullScreenAuxiliary]
+        if autoHide {
+            presentationObservation = NSApplication.shared.observe(\.currentSystemPresentationOptions) {
+                [weak self] _, _ in
+                Task { @MainActor in
+                    self?.updateVisibility(NSApplication.shared.currentSystemPresentationOptions)
+                }
+            }
+        }
+        updateVisibility(NSApplication.shared.currentSystemPresentationOptions)
+    }
+
+    func updateVisibility(_ options: NSApplication.PresentationOptions) {
+        guard layout != nil else { return }
+        hiddenForFullscreen = settings.values.hideInFullscreen && options.contains(.fullScreen)
+        if hiddenForFullscreen {
+            pending?.cancel()
+            inside = false
+            gesture = TrackpadGesture()
+            panel.finishTyping()
+            state.target = nil
+            if !state.pinned && !shelf.busy { state.expanded = false }
+            finish(at: state.expanded ? 1 : 0)
+            panel.orderOut(nil)
+        } else {
+            if presenting && !panel.isVisible { panel.orderFrontRegardless() }
+            syncPointer()
+        }
+    }
+
+    func position(on display: NSScreen) {
+        layout = IslandLayout(display: display)
+        state.hasCutout = (layout?.cutoutWidth ?? 0) > 0
+        render()
+        configureFullscreen()
+    }
+
+    func showSection(_ section: IslandSection) {
+        guard !shelf.busy, settings.values.isEnabled(section) else { return }
+        if state.section != section { panel.finishTyping() }
+        state.section = section
+        loadNotebookIfNeeded()
+        render()
+    }
+
+    private var canAcceptFiles: Bool {
+        !hiddenForFullscreen && settings.values.isEnabled(.shelf) && !shelf.busy
+    }
+
+    func targetChanged(_ target: ShelfTarget?, direct: Bool) {
+        guard target != state.target, target == nil || canAcceptFiles else { return }
+        if target != nil { panel.finishTyping() }
+        pending?.cancel()
+        state.target = target
+        state.directAirDrop = direct
+        render()
+        if target != nil {
+            setExpanded(true)
+        } else {
+            syncPointer()
+        }
+    }
+
+    @discardableResult func acceptDrop(_ target: ShelfTarget, urls: [URL]) -> Bool {
+        guard canAcceptFiles, shelf.add(urls) else { return false }
+        showSection(.shelf)
+        if target == .airDrop {
+            // Present after AppKit has concluded the drop. Share only the new batch.
+            let dropped = Set(urls.map(\.standardizedFileURL))
+            let batch = shelf.files.filter(dropped.contains)
+            Task { @MainActor [weak self] in _ = self?.shelf.share(batch) }
+        }
+        return true
+    }
+
+    private func syncPointer() {
+        guard !hiddenForFullscreen else { return }
+        pointerMoved(panel.mouseLocationOutsideOfEventStream)
+        hoverChanged(panel.frame.contains(NSEvent.mouseLocation))
+    }
+
+    func pointerMoved(_ point: CGPoint) {
+        // AppKit window coordinates start at the bottom. Hover over the cover
+        // or text to expand. Leave the seek and transport targets stationary.
+        let controls = media.playback?.playing == true && !state.expanded &&
+            (point.x >= panel.frame.width / 2 || point.y <= 12)
+        guard controls != overControls else { return }
+        overControls = controls
+        if inside { hoverChanged(true) }
+    }
+
+    func scrubbingChanged(_ active: Bool) {
+        scrubbing = active
+        pending?.cancel()
+        if !active { syncPointer() }
+    }
+
+    func togglePin() {
+        state.pinned.toggle()
+        pending?.cancel()
+        setExpanded(state.pinned || inside || state.target != nil || shelf.busy || panel.editing)
+    }
+
+    func activateCompact() {
+        guard !state.expanded, !hiddenForFullscreen, !scrubbing else { return }
+        if settings.values.trigger == .click {
+            pending?.cancel()
+            setExpanded(true)
+        } else {
+            togglePin()
+        }
+    }
+
+    private func handleGesture(_ event: NSEvent) -> Bool {
+        let prefs = settings.values
+        guard prefs.trigger == .trackpad, mayTransition,
+              !state.expanded || event.locationInWindow.y >= panel.frame.height - state.headerHeight
+        else { return false }
+        let expand: Bool?
+        if event.type == .swipe {
+            guard abs(event.deltaY) > abs(event.deltaX) else { return false }
+            expand = (event.deltaY < 0) != prefs.reverseSwipe
+        } else {
+            guard event.hasPreciseScrollingDeltas else { return false }
+            expand = gesture.read(x: event.scrollingDeltaX, y: event.scrollingDeltaY,
+                                  inverted: event.isDirectionInvertedFromDevice,
+                                  phase: event.phase, momentum: event.momentumPhase,
+                                  timestamp: event.timestamp, preferences: prefs)
+        }
+        if let expand { trackpadChanged(expand) }
+        return true
+    }
+
+    func trackpadChanged(_ expand: Bool) {
+        guard settings.values.trigger == .trackpad, mayTransition else { return }
+        pending?.cancel()
+        setExpanded(expand)
+    }
+
+    private var mayTransition: Bool {
+        !hiddenForFullscreen && !state.pinned && !scrubbing && !shelf.busy && !panel.editing && state.target == nil
+    }
+
+    func hoverChanged(_ entered: Bool) {
+        inside = entered
+        pending?.cancel()
+        guard mayTransition, state.expanded != entered else { return }
+        let prefs = settings.values
+        if entered && (overControls || prefs.trigger != .hover) { return }
+        let delay = entered ? prefs.hoverDelay : prefs.closeDelay
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
+        pending = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) }
+            catch { return }
+            guard !Task.isCancelled, let self, self.mayTransition, self.inside == entered else { return }
+            self.setExpanded(entered)
+        }
+    }
+
+    private func setExpanded(_ expanded: Bool) {
+        guard state.expanded != expanded else { return }
+        if expanded { loadNotebookIfNeeded() } else { panel.finishTyping() }
+        state.expanded = expanded
+        timer?.invalidate()
+        let target = expanded ? 1.0 : 0.0
+        if hiddenForFullscreen || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            finish(at: target)
+            return
+        }
+
+        // Sample one SwiftUI spring for both the actual hit area and visible panel.
+        let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
+        let start = ProcessInfo.processInfo.systemUptime
+        let origin = progress
+        let initialVelocity = velocity
+        let tick = Timer(timeInterval: 1 / 60.0, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            MainActor.assumeIsolated {
+                let t = ProcessInfo.processInfo.systemUptime - start
+                if t >= spring.settlingDuration {
+                    self.finish(at: target)
+                    return
+                }
+                self.progress = origin + spring.value(target: target - origin,
+                                                        initialVelocity: initialVelocity, time: t)
+                self.velocity = spring.velocity(target: target - origin,
+                                                initialVelocity: initialVelocity, time: t)
+                self.render()
+            }
+        }
+        timer = tick
+        RunLoop.main.add(tick, forMode: .common)
+    }
+
+    private func finish(at target: Double) {
+        timer?.invalidate()
+        timer = nil
+        progress = target
+        velocity = 0
+        render()
+    }
+
+    private func render() {
+        guard let layout else { return }
+        let prefs = settings.values
+        let hasTrack = media.playback != nil
+        let playing = media.playback?.playing == true
+        let height = layout.frame(prefs, progress: 0, hasTrack: hasTrack, playing: playing).height
+        if state.barHeight != height { state.barHeight = height }
+        let section = state.visibleSection
+        media.showWaveform(prefs.showWaveform && prefs.isEnabled(.player) &&
+            !hiddenForFullscreen && (!state.expanded || section == .player) &&
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        panel.inputHeight = state.expanded && section.acceptsText
+            ? IslandLayout.contentHeight(for: section, hasTrack: hasTrack) : 0
+        let frame = layout.frame(prefs, progress: progress, hasTrack: hasTrack, section: section, playing: playing)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+}

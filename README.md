@@ -1,0 +1,95 @@
+<p align="center">
+  <img src="Docs/Cove.png" width="100" alt="Cove app icon">
+</p>
+
+<h1 align="center">Cove</h1>
+
+<p align="center">A mini player, file shelf and scratchpad at the top of your Mac’s display.</p>
+
+<p align="center">
+  <a href="https://github.com/balakid22/Cove/releases/download/v0.9.0/Cove-0.9.0-arm64.dmg"><strong>Download the Apple silicon beta</strong></a> ·
+  <a href="https://github.com/balakid22/Cove/releases/tag/v0.9.0">Release notes</a> ·
+  <a href="GUIDE.md">User guide</a> ·
+  <a href="DEVELOPMENT.md">Build from source</a>
+</p>
+
+<p align="center">
+  <img src="Docs/PlayerCompact.png" width="316" alt="Compact player with cover, live waveform and playback buttons"><br><br>
+  <img src="Docs/PlayerExpanded.png" width="458" alt="Expanded player with artwork, seek bar and six tabs">
+</p>
+
+Hover at the top center of your screen to open Cove. Pause the music and move away to leave a plain black notch. You can use a click or a two-finger swipe instead of hover.
+
+## Install
+
+**Cove 0.9.0 is a public beta for Apple silicon Macs running macOS 14 or later.** The optional live waveform requires macOS 14.2 or later.
+
+1. Download [Cove-0.9.0-arm64.dmg](https://github.com/balakid22/Cove/releases/download/v0.9.0/Cove-0.9.0-arm64.dmg) and open the disk image.
+2. Drag **Cove** into **Applications**, then eject the disk image.
+3. Open Cove from Applications. Look for the wave in the menu bar. Choose **Settings → Behavior → Launch at Login** if you want Cove to start when you sign in.
+
+> [!IMPORTANT]
+> This build is signed ad hoc and has not been notarized by Apple. macOS may block it. Review [Apple’s security guidance](https://support.apple.com/en-us/102445) before deciding whether to run it. You can also [inspect and build the source](DEVELOPMENT.md). Keep macOS security protections enabled.
+
+<details>
+<summary>Check the downloaded disk image</summary>
+
+Run these commands in Terminal if you saved both the disk image and its [SHA-256 checksum](https://github.com/balakid22/Cove/releases/download/v0.9.0/Cove-0.9.0-arm64.dmg.sha256) in Downloads.
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c Cove-0.9.0-arm64.dmg.sha256
+```
+
+The command should print `Cove-0.9.0-arm64.dmg: OK`. If it fails, do not open the file. This check compares the file with the published download. It does not verify the developer’s identity.
+
+</details>
+
+## What you can try
+
+| File Shelf | Calendar |
+| --- | --- |
+| <img src="Docs/Shelf.png" width="440" alt="Files ready for preview, drag-out or AirDrop"> | <img src="Docs/Calendar.png" width="440" alt="Sample day schedule with an upcoming event countdown"> |
+
+- **Player** controls Apple Music and Spotify. Seek, change tracks, or turn on a live waveform that follows the selected desktop player.
+- **Shelf** opens when you drag a file over Cove. Preview it, drag it back out, or choose a recipient in the macOS AirDrop panel.
+- **Calendar** shows today’s schedule and counts down to your next event.
+- **Notes and Reminders** give you a local scratchpad, a checklist and an optional Apple Reminders connection.
+- **Clipboard** lets you search recent text and images after you turn it on for the session.
+- **Settings** lets you reorder or hide tabs, tune spring motion, switch between black and glass, choose an accent color, and hide Cove in full screen.
+
+Screenshots use fictional sample content. See the [illustrated guide](GUIDE.md) for shortcuts, storage and permissions.
+
+## Privacy and permissions
+
+The basic island, file shelf, notes and local checklist work without connecting any accounts. Enable only the integrations you use.
+
+| Feature | Access and storage |
+| --- | --- |
+| Music and Spotify | Automation is requested separately for each player. Spotify artwork loads from Spotify’s image servers. |
+| Live waveform | System Audio Recording measures the selected player. Cove uses no microphone and saves no audio. |
+| Calendar and Reminders | Separate full-access requests. Cove reads events and can create or complete reminders when you ask. |
+| Clipboard | Off at launch. Captured items stay in memory until cleared or Cove quits. Image text recognition runs locally. |
+| Notes and Shelf | Notes and checklist items autosave as unencrypted JSON in `~/Library/Application Support/Cove`. Shelf references clear on quit. Save any temporary attachments to Finder first. |
+
+macOS handles volume, mute and brightness. Cove does not need Accessibility access.
+
+## Known limitations and feedback
+
+- Apple Music may show **Retry** after signing in. Open **Settings → Mini Player** and click **Retry** after Music finishes starting.
+- Protected or remote playback may provide no signal for the live waveform.
+- The downloadable build targets Apple silicon. Intel Macs have not been tested.
+
+[Report a bug](https://github.com/balakid22/Cove/issues/new) with your macOS version, Mac model, steps to reproduce and what happened. Remove personal calendar entries, notes, clipboard contents and local file paths from screenshots or logs.
+
+## Build locally
+
+With Swift 6 and a recent macOS SDK installed, run the following from a checkout.
+
+```sh
+swift test
+make app
+open dist/0.9.0/Cove.app
+```
+
+See [Development](DEVELOPMENT.md) for packaging and test details. Cove is available under the [MIT License](LICENSE).

@@ -1,0 +1,21 @@
+.build/
+.swiftpm/
+.DS_Store
+dist/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.dmg
+*.app/
+*.log
+.env
+.env.*
+*.p8
+*.p12
+*.key
+*.pem
+*.provisionprofile
+*.mobileprovision
+
+# Workstation-specific release checks stay local.
+/Docs/Release-*.md
