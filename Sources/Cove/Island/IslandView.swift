@@ -26,6 +26,7 @@ enum IslandSection: String, CaseIterable, Codable {
 
     var pinned = false
     var barHeight: CGFloat = 26
+    var expandedWidth: CGFloat = 460
     var playerOpacity = 1.0
     var updateNotice: CoveRelease?
     var noticeOpacity = 0.0
@@ -59,11 +60,15 @@ struct IslandView: View {
         let prefs = settings.values
         let contour = IslandContour(prefs)
         let accent = prefs.accentColor
+        // Build the controls outside the size-dependent closure. Resizing
+        // only changes the reveal, not each tab's layout proposal.
+        let content = expandedContent(prefs, accent: accent)
+        let toolbar = header
         GeometryReader { proxy in
             let details = IslandLayout.contentHeight(for: state.visibleSection, hasTrack: media.playback != nil)
             let range = state.headerHeight - state.barHeight + details
             let reveal = min(1, max(0, (proxy.size.height - state.barHeight) / range))
-            VStack(spacing: 0) {
+            ZStack(alignment: .top) {
                 if let release = state.updateNotice {
                     IslandUpdateNotice(release: release, accent: accent,
                                        review: reviewUpdate, dismiss: dismissUpdate)
@@ -71,72 +76,87 @@ struct IslandView: View {
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
                         .opacity(state.noticeOpacity)
                         .allowsHitTesting(state.noticeOpacity > 0.85)
-                } else if reveal < (contour.floating ? 0.3 : 0.1) {
+                } else if reveal < 0.3 {
                     if let playback = media.playback, playback.playing {
                         PlayerView(playback: playback, media: media, accent: accent, compact: true,
                                    activateCompact: activateCompact, scrubChanged: scrubChanged,
                                    showWaveform: prefs.showWaveform,
                                    clickToOpen: prefs.trigger == .click, floating: contour.floating)
                             .frame(height: state.barHeight)
-                            .opacity(state.playerOpacity * (contour.floating ? 1 - reveal / 0.3 : 1))
+                            .opacity(state.playerOpacity * (1 - reveal / 0.3))
                             .allowsHitTesting(state.playerOpacity > 0.8 && !state.expanded)
                     } else {
                         // No visible controls while idle, even with glass or a populated shelf.
                         Button(action: activateCompact) {
-                            Color.black.contentShape(Rectangle())
+                            Color.clear.contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(prefs.trigger == .click ? "Open Cove" : "Keep Cove open")
                         .frame(height: state.barHeight)
                     }
-                } else {
-                    header
-                        .frame(height: state.hasCutout ? state.barHeight : state.headerHeight)
-                        .opacity(contour.floating ? min(1, (reveal - 0.3) / 0.5) : 1)
-                    if state.hasCutout { tabs.frame(height: IslandLayout.tabHeight) }
-                    Group {
-                        switch state.visibleSection {
-                        case .shelf:
-                            ShelfView(shelf: shelf, accent: accent, target: state.target,
-                                      directAirDrop: state.directAirDrop)
-                        case .player:
-                            if let playback = media.playback {
-                                PlayerView(playback: playback, media: media, accent: accent, compact: false,
-                                           activateCompact: activateCompact, scrubChanged: scrubChanged,
-                                           showWaveform: prefs.showWaveform)
-                            } else {
-                                PlayerLauncher(media: media, accent: accent)
-                            }
-                        case .calendar:
-                            CalendarView(planner: state.productivity.planner, accent: accent)
-                        case .notes:
-                            NotesView(book: state.productivity.notebook, accent: accent, done: finishTyping)
-                        case .reminders:
-                            RemindersView(planner: state.productivity.planner, book: state.productivity.notebook,
-                                          accent: accent, done: finishTyping)
-                        case .clipboard:
-                            ClipboardView(history: state.productivity.clipboard, accent: accent, done: finishTyping)
+                }
+                // Lay out controls at their final width. Only the clipping
+                // boundary and opacity change while the panel grows.
+                if state.updateNotice == nil {
+                    VStack(spacing: 0) {
+                        toolbar
+                            .frame(height: state.hasCutout ? state.barHeight : state.headerHeight)
+                        if state.hasCutout { tabs.frame(height: IslandLayout.tabHeight) }
+                        // Keep just the idle player ready. Never start a
+                        // hidden progress clock, editor, or calendar refresh.
+                        if reveal > 0 || (state.visibleSection == .player && media.playback?.playing != true) {
+                            content
+                                .frame(width: state.expandedWidth, height: details)
+                                .opacity(max(0, (reveal - 0.55) / 0.45))
                         }
                     }
-                    .frame(width: proxy.size.width, height: details)
-                    .opacity(max(0, (reveal - 0.55) / 0.45))
-                    .allowsHitTesting(reveal > 0.8)
+                    .frame(width: state.expandedWidth)
+                    .scaleEffect(min(1, proxy.size.width / state.expandedWidth), anchor: .top)
+                    .opacity(min(1, max(0, (reveal - 0.3) / 0.5)))
+                    .allowsHitTesting(state.expanded && reveal > 0.8)
                     .accessibilityHidden(!state.expanded)
                 }
             }
-        }
-        .background {
-            if state.updateNotice != nil {
-                IslandSurface(preferences: prefs)
-            } else if state.expanded || media.playback?.playing == true {
-                IslandSurface(preferences: prefs)
-                    .overlay(.black.opacity(state.expanded ? 0 : 1 - state.playerOpacity))
-            } else {
-                Color.black
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .background {
+                if state.updateNotice != nil {
+                    IslandSurface(preferences: prefs)
+                } else if state.expanded || reveal > 0 || media.playback?.playing == true {
+                    let player = media.playback?.playing == true ? state.playerOpacity : 0
+                    IslandSurface(preferences: prefs)
+                        .overlay(.black.opacity(1 - max(player, min(1, reveal * 2))))
+                } else {
+                    Color.black
+                }
             }
         }
         .clipShape(contour.shape)
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private func expandedContent(_ prefs: Preferences, accent: Color) -> some View {
+        switch state.visibleSection {
+        case .shelf:
+            ShelfView(shelf: shelf, accent: accent, target: state.target,
+                      directAirDrop: state.directAirDrop)
+        case .player:
+            if let playback = media.playback {
+                PlayerView(playback: playback, media: media, accent: accent, compact: false,
+                           activateCompact: activateCompact, scrubChanged: scrubChanged,
+                           showWaveform: prefs.showWaveform)
+            } else {
+                PlayerLauncher(media: media, accent: accent)
+            }
+        case .calendar:
+            CalendarView(planner: state.productivity.planner, accent: accent)
+        case .notes:
+            NotesView(book: state.productivity.notebook, accent: accent, done: finishTyping)
+        case .reminders:
+            RemindersView(planner: state.productivity.planner, book: state.productivity.notebook,
+                          accent: accent, done: finishTyping)
+        case .clipboard:
+            ClipboardView(history: state.productivity.clipboard, accent: accent, done: finishTyping)
+        }
     }
 
     private var header: some View {

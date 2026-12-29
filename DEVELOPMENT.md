@@ -9,7 +9,7 @@ Use a Mac with Swift 6 and a macOS 15.4 or newer SDK. The deployment target is m
 ```sh
 swift test
 make package
-open dist/0.12.2/Cove.app
+open dist/0.12.3/Cove.app
 ```
 
 The [Makefile](Makefile) builds for the current Mac, adds [Info.plist](Resources/Info.plist) and the app icon, signs the app ad hoc and checks its signature. This local development build runs outside App Sandbox. Launch the bundled app for Automation testing. An ad hoc rebuild may require renewed consent. Use a stable signing identity before distribution. To work in Xcode, open Package.swift. Quit the previous instance from the wave menu before rebuilding the same app path.
@@ -117,6 +117,7 @@ guard mayTransition, state.expanded != entered else { return }
 let prefs = settings.values
 if entered && (overControls || prefs.trigger != .hover) { return }
 let delay = entered ? prefs.hoverDelay : prefs.closeDelay
+if delay == 0 { setExpanded(entered); return }
 let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
 pending = Task { [weak self] in
     do { try await Task.sleep(until: deadline, clock: .continuous) }
@@ -128,7 +129,7 @@ pending = Task { [weak self] in
 
 ### 5. Drive the actual window with a spring
 
-The same controller samples SwiftUI's Spring on the main run loop only during a transition. It carries position and velocity through changes of direction and invalidates the timer at rest. Reduce Motion jumps to the destination. Keeping the actual panel compact at rest avoids a large transparent window intercepting clicks below the menu bar.
+The controller submits the first spring step as soon as the hover delay expires. A CADisplayLink on the panel’s screen samples SwiftUI’s Spring at the predicted presentation time. It carries position and velocity through changes of direction and stops when the panel settles. Reduce Motion jumps to the destination. Keeping the actual panel compact at rest avoids a large transparent window intercepting clicks below the menu bar.
 
 ```swift
 let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
@@ -138,10 +139,10 @@ activity = playerOrigin.sample(spring, to: playerDestination, at: t)
 let frame = layout.frame(settings.values, progress: expansion.value,
                          hasTrack: media.playback != nil, section: state.visibleSection,
                          playerProgress: activity.value)
-panel.setFrame(frame, display: true)
+panel.setFrame(frame, display: !isAnimating)
 ```
 
-[IslandView.swift](Sources/Cove/Island/IslandView.swift) shares the panel outline with the AppKit blur mask and Settings preview. During playback the notch needs 316 × 42 points plus the measured cutout width. Dynamic Island grows to at least 322 × 46 points and moves the seek strip clear of the rounded end. The seek strip and transport have dedicated pointer regions. Scrubbing keeps the current panel open.
+[IslandView.swift](Sources/Cove/Island/IslandView.swift) shares the panel outline with the AppKit blur mask and Settings preview. The toolbar and contents use the final expanded width during the transition. A stretchable mask keeps the glass corners intact as the panel resizes. During playback the notch needs 316 × 42 points plus the measured cutout width. Dynamic Island grows to at least 322 × 46 points and moves the seek strip clear of the rounded end. The seek strip and transport have dedicated pointer regions. Scrubbing keeps the current panel open.
 
 ### 6. Bind the Settings window
 
@@ -188,7 +189,7 @@ version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 COVE_TEST_DMG="$PWD/dist/Cove-$version-arm64.dmg" swift test
 ```
 
-Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.2 they are `Cove-0.12.2-arm64.dmg`, `Cove-0.12.2-arm64.dmg.sha256` and `Cove-0.12.2-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
+Publish the matching Git tag and upload **all three** files to the GitHub release together. For 0.12.3 they are `Cove-0.12.3-arm64.dmg`, `Cove-0.12.3-arm64.dmg.sha256` and `Cove-0.12.3-arm64.dmg.sig`. Re-sign after any change to the disk image. This signature is independent of Developer ID and Apple notarization.
 
 [SignUpdate.swift](Tools/SignUpdate.swift) is a developer tool. The official private key stays in the maintainer’s login Keychain. A missing or mismatched key stops signing. Anyone can still run `make package` for a local build. Forks should change the repository, bundle identifier and Keychain identifiers before creating a separate key with the signing tool’s `--setup` option. If the signing key is lost, existing clients need a manual install to trust a new key.
 

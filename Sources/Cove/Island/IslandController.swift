@@ -12,8 +12,9 @@ final class IslandController {
     private var overControls = false
     private var scrubbing = false
     private var pending: Task<Void, Never>?
-    private var timer: Timer?
-    var isAnimating: Bool { timer != nil }
+    private var display: NSScreen?
+    private var displayLink: CADisplayLink?
+    var isAnimating: Bool { displayLink != nil }
     private var expansion = Motion()
     private var activity = Motion()
     private var notice = Motion()
@@ -135,6 +136,8 @@ final class IslandController {
         }) ?? NSScreen.screens.first else {
             deferUpdate()
             layout = nil
+            display = nil
+            finish()
             presenting = false
             media.showWaveform(false)
             presentationObservation = nil
@@ -183,7 +186,10 @@ final class IslandController {
     }
 
     func position(on display: NSScreen) {
+        let changedDisplay = self.display != display
+        self.display = display
         layout = IslandLayout(display: display)
+        if changedDisplay && isAnimating { finish() }
         render()
         configureFullscreen()
     }
@@ -309,6 +315,10 @@ final class IslandController {
         let prefs = settings.values
         if entered && (overControls || prefs.trigger != .hover) { return }
         let delay = entered ? prefs.hoverDelay : prefs.closeDelay
+        if delay == 0 {
+            setExpanded(entered)
+            return
+        }
         let deadline = ContinuousClock.now.advanced(by: .milliseconds(delay))
         pending = Task { [weak self] in
             do { try await Task.sleep(until: deadline, clock: .continuous) }
@@ -383,59 +393,85 @@ final class IslandController {
 
     // Opening the panel and starting a track can interrupt one another.
     // Sample both axes on the same clock and preserve their individual speeds.
-    private struct Motion {
+    private struct Motion: Equatable {
         var value = 0.0
         var velocity = 0.0
 
         func sample(_ spring: Spring, to target: Double, at t: Double) -> Motion {
             let delta = target - value
             if delta == 0 && velocity == 0 { return self }
-            return Motion(value: value + spring.value(target: delta, initialVelocity: velocity, time: t),
-                          velocity: spring.velocity(target: delta, initialVelocity: velocity, time: t))
+            let position = value + spring.value(target: delta, initialVelocity: velocity, time: t)
+            let speed = spring.velocity(target: delta, initialVelocity: velocity, time: t)
+            // Layout clamps negative motion. Stop there instead of bouncing
+            // back into view. Ignore the subpixel tail at the other end.
+            if (target == 0 && position <= 0 && speed <= 0) ||
+                (abs(target - position) < 0.0008 && abs(speed) < 0.012) {
+                return Motion(value: target)
+            }
+            return Motion(value: position, velocity: speed)
         }
     }
 
     private var playerTarget: Double { media.playback?.playing == true ? 1 : 0 }
 
+    // CADisplayLink owns its target. The tick closure holds the island weakly.
+    private final class FrameTarget: NSObject {
+        let tick: (CADisplayLink) -> Void
+        init(_ tick: @escaping (CADisplayLink) -> Void) { self.tick = tick }
+        @objc func advance(_ link: CADisplayLink) { tick(link) }
+    }
+
     private func animate() {
-        timer?.invalidate()
+        displayLink?.invalidate()
         let target = state.expanded ? 1.0 : 0.0
-        if hiddenForFullscreen || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        guard let display, !hiddenForFullscreen, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             finish()
             return
         }
 
         let spring = Spring(duration: settings.values.duration, bounce: settings.values.bounce)
         let settlingDuration = spring.settlingDuration
-        let start = ProcessInfo.processInfo.systemUptime
+        let start = CACurrentMediaTime()
         let origin = expansion
         let playerOrigin = activity
         let playerDestination = playerTarget
         let noticeOrigin = notice
         let noticeDestination = showingUpdate ? 1.0 : 0.0
-        let tick = Timer(timeInterval: 1 / 60.0, repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
-            MainActor.assumeIsolated {
-                let t = ProcessInfo.processInfo.systemUptime - start
-                if t >= settlingDuration {
-                    self.finish()
-                    return
-                }
-                self.expansion = origin.sample(spring, to: target, at: t)
-                self.notice = noticeOrigin.sample(spring, to: noticeDestination, at: t)
-                if self.settings.values.form == .island, playerDestination == self.playerTarget {
-                    self.activity = playerOrigin.sample(spring, to: playerDestination, at: t)
-                }
+        // Submit the first small step immediately. Subsequent frames use
+        // the display's predicted presentation time, even on faster screens.
+        let firstStep = 1 / Double(max(60, display.maximumFramesPerSecond))
+        let advance = { [weak self] (t: Double) in
+            guard let self else { return }
+            if t >= settlingDuration {
+                self.finish()
+                return
+            }
+            self.expansion = origin.sample(spring, to: target, at: t)
+            self.notice = noticeOrigin.sample(spring, to: noticeDestination, at: t)
+            if self.settings.values.form == .island, playerDestination == self.playerTarget {
+                self.activity = playerOrigin.sample(spring, to: playerDestination, at: t)
+            }
+            if self.expansion == Motion(value: target) && self.notice == Motion(value: noticeDestination)
+                && self.activity == Motion(value: self.playerTarget) {
+                self.finish()
+            } else {
                 self.render()
             }
         }
-        timer = tick
-        RunLoop.main.add(tick, forMode: .common)
+        let frameTarget = FrameTarget { [weak self] link in
+            guard self?.displayLink === link else { link.invalidate(); return }
+            let t = link.targetTimestamp - start
+            if t > firstStep { advance(t) }
+        }
+        let link = display.displayLink(target: frameTarget, selector: #selector(FrameTarget.advance(_:)))
+        displayLink = link
+        link.add(to: .main, forMode: .common)
+        advance(firstStep)
     }
 
     private func finish() {
-        timer?.invalidate()
-        timer = nil
+        displayLink?.invalidate()
+        displayLink = nil
         expansion = Motion(value: state.expanded ? 1 : 0)
         activity = Motion(value: playerTarget)
         notice = Motion(value: showingUpdate ? 1 : 0)
@@ -458,6 +494,8 @@ final class IslandController {
         if state.noticeOpacity != opacity { state.noticeOpacity = opacity }
         let height = layout.frame(prefs, progress: 0, playerProgress: activity.value).height
         if state.barHeight != height { state.barHeight = height }
+        let expandedWidth = layout.frame(prefs, progress: 1, playerProgress: activity.value).width
+        if state.expandedWidth != expandedWidth { state.expandedWidth = expandedWidth }
         let section = state.visibleSection
         media.showWaveform(state.updateNotice == nil && prefs.showWaveform && prefs.isEnabled(.player) &&
             !hiddenForFullscreen && (!state.expanded || section == .player) &&
@@ -466,6 +504,6 @@ final class IslandController {
             ? IslandLayout.contentHeight(for: section, hasTrack: hasTrack) : 0
         let frame = layout.frame(prefs, progress: expansion.value, hasTrack: hasTrack,
                                  section: section, playerProgress: activity.value, noticeProgress: notice.value)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        if panel.frame != frame { panel.setFrame(frame, display: !isAnimating) }
     }
 }

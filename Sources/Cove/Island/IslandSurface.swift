@@ -58,22 +58,30 @@ struct BehindWindowBlur: NSViewRepresentable {
     // AppKit composites the blur separately, so it needs its own corner mask.
     final class Blur: NSVisualEffectView {
         var contour: IslandContour?
-        private var previous: (CGSize, IslandContour)?
+        private var previous: (CGFloat, Bool)?
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func layout() {
             super.layout()
             let size = bounds.size
-            guard let contour, previous?.0 != size || previous?.1 != contour else { return }
-            previous = (size, contour)
+            guard let contour else { return }
             let r = min(contour.radius, size.height / (contour.floating ? 2 : 1), size.width / 2)
+            guard previous?.0 != r || previous?.1 != contour.floating else { return }
+            previous = (r, contour.floating)
             guard r > 0 else { maskImage = nil; return }
-            let rect = CGRect(x: 0, y: 0, width: size.width, height: size.height + (contour.floating ? 0 : r))
-            maskImage = NSImage(size: size, flipped: false) { _ in
+            // Keep the corners at native size and stretch just the center.
+            // Most animation frames can reuse the same tiny mask.
+            let cap = ceil(r)
+            let tile = CGSize(width: cap * 2 + 1, height: cap * 2 + 1)
+            let rect = CGRect(x: 0, y: 0, width: tile.width, height: tile.height + (contour.floating ? 0 : cap))
+            let image = NSImage(size: tile, flipped: false) { _ in
                 NSColor.black.setFill()
                 NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
                 return true
             }
+            image.capInsets = NSEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
+            image.resizingMode = .stretch
+            maskImage = image
         }
     }
 }

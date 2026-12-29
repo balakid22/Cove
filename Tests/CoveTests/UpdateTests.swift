@@ -90,7 +90,7 @@ private let releases = Data(#"""
     let name = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
-    let sample = UpdateCenter(defaults: defaults, version: "0.12.2")
+    let sample = UpdateCenter(defaults: defaults, version: "0.12.3")
     let previewStore = SettingsStore(defaults: defaults, updates: sample)
     let previewMedia = MediaCenter(defaults: defaults)
     let previewIsland = IslandController(settings: previewStore, media: previewMedia, openSettings: {})
