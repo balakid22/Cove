@@ -15,6 +15,13 @@ pill and the classic notch. Change the gap in Settings → Appearance.
 Both shapes stay black when idle or paused. Hover over Cove to expand,
 then click the pin to keep it open. Use the gear to customize Cove.
 
+UPDATES
+Starting with 0.11.0, open Settings → Updates → Check for Updates.
+Click Update and Restart to install a signed update from GitHub.
+Save temporary files to Finder and remove them from the shelf first.
+Public betas are included by default. Turn them off for stable releases.
+
+CONNECTIONS AND STARTUP
 To start Cove automatically after signing in, open the wave menu and
 turn on Settings → Behavior → Launch at Login. If macOS asks for approval,
 click Open Login Items and allow Cove. Turning the switch off keeps

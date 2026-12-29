@@ -9,17 +9,24 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     private var settingsWindow: NSWindow?
     private var statusItem: NSStatusItem?
+    private var previousInstance: NSRunningApplication?
     private let pin = NSMenuItem(title: "Keep Open", action: #selector(togglePin), keyEquivalent: "p")
     private let dynamicIsland = NSMenuItem(title: "Dynamic Island", action: #selector(toggleIsland), keyEquivalent: "")
 
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        // Two independently opened copies must not race to write the notebook.
-        if let id = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
-               !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
-           }) {
+        let delegate = CoveApp()
+        let others = Bundle.main.bundleIdentifier.map { id in
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).filter {
+                !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+            }
+        } ?? []
+        let args = CommandLine.arguments
+        if others.count == 1, args.count >= 3, args[1] == "--after-update",
+           others[0].processIdentifier == Int32(args[2]) {
+            delegate.previousInstance = others[0]
+        } else if !others.isEmpty {
             let alert = NSAlert()
             alert.messageText = "Cove is already running"
             alert.informativeText = "Use the wave in the menu bar to quit the running copy, then open this one."
@@ -27,13 +34,47 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.runModal()
             return
         }
-        let delegate = CoveApp()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let loginLaunch = RestartCheck.loginEvent(NSAppleEventManager.shared().currentAppleEvent)
+        // Let Launch Services confirm the new executable can launch. The
+        // previous copy keeps the notebook and island until it exits normally.
+        if let previousInstance {
+            Task { @MainActor in
+                let deadline = ContinuousClock.now + .seconds(30)
+                // Launch Services can retain the previous record after an atomic
+                // bundle swap. Signal 0 checks existence without sending a signal.
+                let pid = previousInstance.processIdentifier
+                func stillRunning() -> Bool {
+                    !previousInstance.isTerminated && (kill(pid, 0) == 0 || errno != ESRCH)
+                }
+                while stillRunning() && ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                guard !stillRunning() else { NSApp.terminate(nil); return }
+                self.previousInstance = nil
+                self.start(loginLaunch: false)
+            }
+        } else {
+            start(loginLaunch: loginLaunch)
+        }
+    }
+
+    private func start(loginLaunch: Bool) {
+        settings.updates.beforeRestart = { [weak self] in
+            guard let self else { throw UpdateError.install }
+            let shelf = island.shelf
+            guard !shelf.busy && !shelf.receiving && !shelf.hasTemporaryFiles else { throw UpdateError.busy }
+            let tools = island.state.productivity
+            island.panel.finishTyping()
+            tools.notebook.save()
+            guard !tools.notebook.unsaved && !tools.planner.saving else { throw UpdateError.unsaved }
+            island.panel.ignoresMouseEvents = true
+        }
+        settings.updates.restartFailed = { [weak self] in self?.island.panel.ignoresMouseEvents = false }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "water.waves", accessibilityDescription: "Cove")
         item.button?.toolTip = "Cove"
@@ -86,15 +127,19 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard previousInstance == nil else { return false }
         openSettings()
         return true
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
+        guard statusItem != nil else { return }
         island.show()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if previousInstance != nil || settings.updates.handingOff { return .terminateNow }
+        if settings.updates.phase == .installing { return .terminateCancel }
         let book = island.state.productivity.notebook
         book.save()
         var warnings = [String]()
@@ -114,6 +159,8 @@ final class CoveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard previousInstance == nil else { return }
+        settings.updates.cancel()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         media.suspend()
         island.state.productivity.shutdown()

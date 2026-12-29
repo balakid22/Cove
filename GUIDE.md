@@ -2,6 +2,14 @@
 
 [Download and install](README.md#install) · [Mini Player](#mini-player) · [File Shelf](#file-shelf-and-airdrop) · [Productivity](#calendar-and-productivity) · [Customization](#customize-cove)
 
+## Check for updates
+
+On 0.10.0 or older, [install the new beta](README.md#install) manually once. Starting in 0.11.0, use **wave menu → Settings → Updates → Check for Updates**. A GitHub account is optional. Checks run only when you ask. Turn off **Include public betas** if you want stable releases only.
+
+When an update is available, review the release notes and choose **Update and Restart**. Save temporary shelf files to Finder and remove them from Cove before confirming. Restarting clears the shelf and clipboard history. Saved notes, checklist items and preferences stay on the Mac.
+
+Cove checks the update signature before opening the disk image. If the signature is missing or invalid, Cove leaves your installed app alone. For direct installation, keep **Cove.app** in a writable Applications folder. macOS may ask for permissions again after an update.
+
 ## Launch at Login
 
 Click the **wave in the menu bar → Settings… → Behavior → Launch at Login**. Turn the switch on to open Cove in the menu bar each time you sign in to this Mac. The Settings window stays closed. You can quit Cove during the day and it will start again at your next login. Turning the switch off leaves the current session running.

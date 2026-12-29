@@ -25,7 +25,7 @@ import Testing
     let migrated = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
     #expect(migrated["hud"] == nil)
     #expect(migrated["futureOption"] as? Int == 7)
-    #expect(SettingsPage.allCases.map(\.rawValue) == ["Behavior","Appearance","Modules","Mini Player","Productivity"])
+    #expect(SettingsPage.allCases.map(\.rawValue) == ["Behavior","Appearance","Modules","Mini Player","Productivity","Updates"])
 }
 
 @Test @MainActor func restartSnapshotDetectsChangesWithoutSavingContent() throws {

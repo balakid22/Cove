@@ -151,6 +151,7 @@ struct Preferences: Codable, Equatable {
 @Observable final class SettingsStore {
     private static let key = "island.preferences.v1"
     let loginItem: LoginItem
+    let updates: UpdateCenter
     private let defaults: UserDefaults
     @ObservationIgnored var onChange: ((Preferences) -> Void)?
     var values: Preferences {
@@ -161,8 +162,9 @@ struct Preferences: Codable, Equatable {
         }
     }
 
-    init(defaults: UserDefaults = .standard, loginItem: LoginItem = LoginItem()) {
+    init(defaults: UserDefaults = .standard, loginItem: LoginItem = LoginItem(), updates: UpdateCenter? = nil) {
         self.loginItem = loginItem
+        self.updates = updates ?? UpdateCenter(defaults: defaults)
         self.defaults = defaults
         let saved = defaults.data(forKey: Self.key)
         values = saved.flatMap {

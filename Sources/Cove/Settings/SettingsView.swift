@@ -3,6 +3,7 @@ import SwiftUI
 enum SettingsPage: String, CaseIterable {
     case general = "Behavior", appearance = "Appearance", modules = "Modules"
     case players = "Mini Player", productivity = "Productivity"
+    case updates = "Updates"
 
     var icon: String {
         switch self {
@@ -11,6 +12,7 @@ enum SettingsPage: String, CaseIterable {
         case .modules: "square.grid.2x2"
         case .players: "music.note"
         case .productivity: "checklist"
+        case .updates: "arrow.triangle.2.circlepath"
         }
     }
 }
@@ -52,6 +54,7 @@ struct SettingsView: View {
                         Text("Connections").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             .padding(.leading, 10).padding(.top, 22).padding(.bottom, 3)
                     }
+                    if item == .updates { Divider().padding(.vertical, 12).padding(.horizontal, 9) }
                     tab(item)
                 }
                 Spacer()
@@ -73,7 +76,7 @@ struct SettingsView: View {
                     case .general: Button("Reset Behavior") { store.values.resetBehavior() }
                     case .appearance: Button("Reset Appearance") { store.values.resetAppearance() }
                     case .modules: Button("Reset Order") { store.values.order = IslandSection.allCases }
-                    case .players, .productivity: EmptyView()
+                    case .players, .productivity, .updates: EmptyView()
                     }
                 }
                 .controlSize(.small)
@@ -86,10 +89,12 @@ struct SettingsView: View {
                 case .modules: ModuleSettings(store: store)
                 case .players: playerSettings
                 case .productivity: productivitySettings
+                case .updates: UpdatesView(updates: store.updates)
                 }
             }
         }
         .frame(width: 704, height: 616)
+        .disabled(store.updates.phase == .installing)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 

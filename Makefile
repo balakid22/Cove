@@ -4,7 +4,7 @@ CONTENTS := $(APP)/Contents
 ARCH := $(shell uname -m)
 IMAGE := dist/Cove-$(VERSION)-$(ARCH).dmg
 
-.PHONY: app run test icon package
+.PHONY: app run test icon package release
 app:
 	swift build -c release -Xswiftc -Osize
 	mkdir -p "$(CONTENTS)/MacOS" "$(CONTENTS)/Resources"
@@ -23,6 +23,15 @@ icon:
 
 package: app
 	bash Tools/Package.sh "$(APP)" "$(IMAGE)" "$(ARCH)"
+
+.build/updates/sign-update: Tools/SignUpdate.swift
+	mkdir -p .build/updates
+	swiftc -Osize $< -o $@
+
+# Only the maintainer's login Keychain holds the matching private key.
+release: package .build/updates/sign-update
+	test "$(ARCH)" = arm64
+	.build/updates/sign-update "$(IMAGE)" "$$(plutil -extract CoveUpdatePublicKey raw Resources/Info.plist)"
 
 run: app
 	open "$(APP)"
