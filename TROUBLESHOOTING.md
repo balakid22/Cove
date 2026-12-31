@@ -86,7 +86,7 @@ Only grant access for the features you want. The basic panel works without Acces
 | No waveform | On macOS 14.2 or later, enable **Show waveform while playing**. Check [audio access and playback limits](GUIDE.md#live-waveform). |
 | Calendar or Reminders is empty | Open **Settings → Productivity**, click **Connect** beside the service and review its own macOS prompt. [Calendar setup](GUIDE.md#calendar-and-productivity) |
 | History is empty | Choose **Clipboard → Start for this session**, then copy a new item. [Clipboard privacy](GUIDE.md#clipboard-history) |
-| Cove doesn’t start at login or update | Check [Launch at Login](GUIDE.md#launch-at-login) or [Updates](GUIDE.md#check-for-updates). Keep Cove in Applications. |
+| Cove doesn’t start at login or update | After the rename, [remove the old login entry and select the new copy](GUIDE.md#launch-at-login) if needed. For [updates](GUIDE.md#check-for-updates), keep Cove.app in Applications. |
 
 ## Report a problem
 

@@ -34,8 +34,9 @@ Enable the tabs you want. Drag the handles or click the arrows to reorder them. 
 
 1. Open **Settings → Behavior** and enable **Launch at Login** for the version you want.
 2. Check **System Settings → General → Login Items & Extensions → Open at Login**. If macOS requests confirmation, review the app name.
-3. If a previous local build prevents registration, use the **+** button to select **Applications → Cove**. Confirm that it appears once. Reopen Cove settings to check the switch. See [Apple’s login item guide](https://support.apple.com/guide/mac-help/mh15189/mac).
-4. If two copies are listed, disable automatic startup for the older one. Leave other apps unchanged.
+3. If the switch stays off after an update or macOS reports that it couldn’t change the request, look for **Cove 2.0 Preview** under **Open at Login**. It may still point to the previous copy. Select only that old login entry and click **−** to remove it from the list. Keep your app backup.
+4. If the new copy is missing, click **+** and select **Applications → Cove.app**. Confirm that Cove appears only once. Leave other apps unchanged.
+5. Save any temporary items, then quit and reopen **Applications → Cove**. Check **Settings → Behavior** again. [Apple’s login item guide](https://support.apple.com/guide/mac-help/mh15189/mac) explains how to edit the list.
 
 ## Mini Player
 

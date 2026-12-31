@@ -88,6 +88,13 @@ Pahintulutan lang ang mga feature na gagamitin mo. Hindi kailangan ng Accessibil
 | Walang clipboard history | Piliin ang **Clipboard → Start for this session**, tapos mag-copy ng bagong item. [Privacy ng clipboard](../../GUIDE.md#clipboard-history) |
 | Ayaw mag-launch sa login o mag-update | Tingnan ang [Launch at Login](../../GUIDE.md#launch-at-login) o [Updates](../../GUIDE.md#check-for-updates). Panatilihin ang Cove sa Applications. |
 
+### Ayaw magbukas sa login pagkatapos ng update
+
+1. Buksan ang **System Settings → General → Login Items & Extensions → Open at Login**.
+2. Kung may **Cove 2.0 Preview** pa sa listahan, piliin lang ang lumang entry at pindutin ang **−**. Itabi ang backup ng app.
+3. Kung wala pang **Cove** sa listahan, pindutin ang **+** at piliin ang **Applications → Cove.app**. Dapat isang Cove lang ang naka-on. Huwag galawin ang ibang app.
+4. I-save ang mga kailangan mo sa Shelf at clipboard. Isara ang Cove, buksan ulit mula sa Applications at i-check ang **Settings → Behavior → Launch at Login**.
+
 ## Mag-report ng problema
 
 [Magbukas ng GitHub issue](https://github.com/balakid22/Cove/issues/new). Isama ang Mac chip, macOS at Cove versions, pinanggalingan ng download, hakbang kung saan nagkaproblema at eksaktong alert. Pampubliko ang issues. Alisin muna sa screenshot ang pangalan, account details, file paths at personal na impormasyon. Huwag magbahagi ng password o verification code.
