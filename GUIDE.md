@@ -2,19 +2,23 @@
 
 [Download and install](README.md#install) · [English troubleshooting](TROUBLESHOOTING.md) · [Filipino troubleshooting](Docs/Troubleshooting/Filipino.md) · [Older Swift guide](https://github.com/balakid22/Cove/blob/legacy/0.12/GUIDE.md)
 
-Look for the wave marked **2.0** in the menu bar. The app appears as **Cove 2.0 Preview** in Finder and privacy prompts. An idle black panel is normal. Hover over the panel to open it, then use the pin to keep it open.
+Look for the wave marked **Cove** in the menu bar. The app appears as **Cove** in Finder and privacy prompts. An idle black panel is normal. Hover over the panel to open it, then use the pin to keep it open.
 
 ## Switching versions
 
-- **From 0.12.4 to 2.0** — Save temporary items, disable the old app's login setting, then quit it. [Install 2.0](README.md#install) and reconnect your players. The 0.12 updater does not deliver 2.0. Copy any local notes or checklist items you need before switching.
-- **Using both** — For a second panel below the original, leave **Show below the original Cove** enabled in 2.0. The upper panel can cover the lower one while expanded.
-- **Returning to 0.12.4** — Save your temporary items and any local edits you want to carry over. Disable 2.0 at login, choose **Quit Cove 2.0 Preview**, reopen **Cove.app** and restore its login preference. [Download 0.12.4](https://github.com/balakid22/Cove/releases/tag/v0.12.4) if needed. The two versions keep separate local data.
+Save files from the Shelf, copy anything you want from clipboard history and let notes finish saving before each restart.
+
+- **From 2.0.0** — Select **Check for Updates…** from the menu bar, then **Update and Restart** and confirm. The first update installs 2.0.1 using the old filename. Check again after restart to install 2.0.2 as **Cove.app**. Keep the existing name until the move finishes.
+- **If Cove.app already exists** — Quit and back up the older Swift app outside Applications. The 2.0.1 updater refuses to replace a different copy. Try again after moving the old app.
+- **Manual installation** — Quit the running copy. Leave a backup outside Applications. [Install Cove.dmg](README.md#install) and open **Applications → Cove**. Recheck permissions for the features you use and enable [Launch at Login](#launch-at-login) on just this copy.
+- **From 0.12.4** — Disable its login setting and back up the old **Cove.app** before installing manually. Copy any notes you need first. The 0.12 and 2.0 notebooks are independent.
+- **Returning to 0.12.4** — Save any recent edits, disable 2.0 at login, quit and back up the current app. Restore your earlier copy to Applications and re-enable login as needed. [Download 0.12.4](https://github.com/balakid22/Cove/releases/tag/v0.12.4) if needed.
 
 ## Customize Cove
 
 ### Appearance
 
-Under **2.0 → Settings → Appearance**, turn off **Show below the original Cove** when using 2.0 alone. Choose **Notch** for the top edge or **Dynamic Island** for a floating pill. Adjust the top gap in Dynamic Island mode. Choose solid black or glass, tint, dimensions and an accent color.
+Under **Cove → Settings → Appearance**, turn off **Move panel down 84 pt** to place Cove at the top of the display. Choose **Notch** for the top edge or **Dynamic Island** for a floating pill. Adjust the top gap in Dynamic Island mode. Choose solid black or glass, tint, dimensions and an accent color.
 
 <img src="Docs/v2/Settings1.png" width="600" alt="Cove 2.0 Appearance with Dynamic Island selected and the offset disabled">
 
@@ -30,8 +34,8 @@ Enable the tabs you want. Drag the handles or click the arrows to reorder them. 
 
 1. Open **Settings → Behavior** and enable **Launch at Login** for the version you want.
 2. Check **System Settings → General → Login Items & Extensions → Open at Login**. If macOS requests confirmation, review the app name.
-3. If a previous local build prevents registration, use the **+** button to select **Applications → Cove 2.0 Preview**. Confirm that it appears once. Reopen Cove settings to check the switch. See [Apple’s login item guide](https://support.apple.com/guide/mac-help/mh15189/mac).
-4. Disable automatic startup for the original **Cove** if both are listed. Leave other apps unchanged.
+3. If a previous local build prevents registration, use the **+** button to select **Applications → Cove**. Confirm that it appears once. Reopen Cove settings to check the switch. See [Apple’s login item guide](https://support.apple.com/guide/mac-help/mh15189/mac).
+4. If two copies are listed, disable automatic startup for the older one. Leave other apps unchanged.
 
 ## Mini Player
 
@@ -43,7 +47,7 @@ Open Apple Music or Spotify on this Mac. In **Settings → Mini Player**, click 
 
 ### Live waveform
 
-On macOS 14.2 or later, turn on **Show waveform while playing**. Review System Audio Recording access for **Cove 2.0 Preview**. If the bars stay still after approval, click **Retry** on the waveform row. Check that the song is playing on this Mac. Protected audio can be silent, and Reduce Motion can disable animation. Turn the waveform off whenever you like.
+On macOS 14.2 or later, turn on **Show waveform while playing**. Review System Audio Recording access for **Cove**. If the bars stay still after approval, click **Retry** on the waveform row. Check that the song is playing on this Mac. Protected audio can be silent, and Reduce Motion can disable animation. Turn the waveform off whenever you like.
 
 ## File Shelf and AirDrop
 
@@ -67,12 +71,12 @@ Choose **Clipboard → Start for this session** and copy a new item. Search text
 | --- | --- |
 | Music and Spotify | Automation controls the connected players. Spotify artwork may load over the network. |
 | Waveform | System Audio Recording for the selected player. No microphone or saved audio files. |
-| Notes and local lists | Unencrypted local JSON in `~/Library/Application Support/Cove 2.0 Preview/`. Settings live in the same directory. |
+| Notes and local lists | Unencrypted local JSON in `~/Library/Application Support/Cove 2/`. Upgrades keep the existing `Cove 2.0 Preview/` folder under Application Support. Settings live next to the notebook. |
 | Calendar and Apple Reminders | EventKit uses the services you choose to connect. |
 | Shelf and clipboard | Session-only contents. Image text recognition runs locally. Clipboard capture starts off. |
 
 ## Check for updates
 
-Choose **2.0 → Check for Updates…** or open **Settings → Updates**. Automatic checks run on launch by default. Adjust **Include public betas** to choose which releases to consider. Cove looks for signed 2.0-family installers on GitHub. Keep the app in Applications under its original name.
+Choose **Cove → Check for Updates…** or open **Settings → Updates**. Automatic checks run on launch by default. Adjust **Include public betas** to choose which releases to consider. Cove checks the version, download and signature for **Cove.dmg** on GitHub. Keep the app in Applications under its original name.
 
 Save temporary attachments to Finder and remove them from the Shelf before updating. If an update is available, review it and confirm **Update and Restart**. If verification fails, keep your current app and check the [release page](https://github.com/balakid22/Cove/releases). A signed download and Apple notarization are separate checks.

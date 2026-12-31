@@ -84,7 +84,7 @@ pub fn fetch(start: &str, max: usize, art: bool) -> Option<Vec<u8>> {
                 };
             }
             set!(10002, s.as_ptr());
-            set!(10018, c"Cove-Preview/2.0.0".as_ptr());
+            set!(10018, concat!("Cove/", env!("CARGO_PKG_VERSION"), "\0").as_ptr());
             set!(99, 1i64);
             set!(78, 8i64);
             set!(13, if art { 15i64 } else { 60i64 });

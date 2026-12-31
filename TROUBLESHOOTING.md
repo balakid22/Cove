@@ -1,8 +1,8 @@
 # Cove won’t open
 
-[Basahin sa Filipino](Docs/Troubleshooting/Filipino.md) · [Download 2.0.0](https://github.com/balakid22/Cove/releases/tag/v2.0.0) · [User guide](GUIDE.md)
+[Basahin sa Filipino](Docs/Troubleshooting/Filipino.md) · [Download 2.0.2](https://github.com/balakid22/Cove/releases/tag/v2.0.2) · [User guide](GUIDE.md)
 
-**Cove 2.0 requires Apple silicon and macOS 14 or later.** The app is signed locally and has no Apple notarization. The macOS warning and installer screenshots below show an earlier build. Look for **Cove 2.0 Preview** in Applications and in current prompts.
+**Cove 2.0 requires Apple silicon and macOS 14 or later.** The app is signed locally and has no Apple notarization. The macOS warning and installer screenshots below show an earlier build. Look for **Cove** in Applications and in current prompts.
 
 | What you see | What to do |
 | --- | --- |
@@ -19,13 +19,13 @@
 
 1. **Read the full message.** This example means Apple couldn’t verify the app. It does not establish that the file is safe. If the alert says the app is damaged, will damage your computer, or contains detected malware, [stop here](#damage-or-malware-alert).
 2. Click **Done** to close the alert. If you don’t trust the download, choose **Move to Trash** and stop. The safest choice is to wait for a notarized release.
-3. [Check the download](#check-your-mac-and-installer) and confirm you tried to open **Applications → Cove 2.0 Preview**, not the disk image or another copy. If you can’t verify the source or the file, leave it closed.
+3. [Check the download](#check-your-mac-and-installer) and confirm you tried to open **Applications → Cove**, not the disk image or another copy. If you can’t verify the source or the file, leave it closed.
 4. For a personal Mac, read [Apple’s advice about opening unverified apps](https://support.apple.com/en-us/102445). If you understand the risk and independently trust this copy, open **Apple menu  → System Settings → Privacy & Security**. Scroll to **Security**.
-5. Look for the line that **names Cove 2.0 Preview**. Leave the general **Allow applications from** setting unchanged.
+5. Look for the line that **names Cove**. Leave the general **Allow applications from** setting unchanged.
 
    <img src="Docs/Troubleshooting/Security.png" width="498" alt="Security section in Privacy & Security. The Cove-specific Open Anyway button is next to the message that Cove was blocked.">
 
-6. Only if you choose to make an exception for this app, click **Open Anyway** on the Cove 2.0 Preview row. On some versions, click **Open** first. Check the name again, then confirm **Open** or **Open Anyway** and authenticate in the macOS prompt if asked. Cancel if the name or message differs from what you expected.
+6. Only if you choose to make an exception for this app, click **Open Anyway** on the Cove row. On some versions, click **Open** first. Check the name again, then confirm **Open** or **Open Anyway** and authenticate in the macOS prompt if asked. Cancel if the name or message differs from what you expected.
 7. [Look for the wave icon](#find-the-wave). An exception lets this copy run on your Mac. It does not give it Apple notarization.
 
 **Keep Gatekeeper enabled.** Don’t remove quarantine attributes or run commands that disable security checks. A school or work Mac may require IT approval.
@@ -33,7 +33,7 @@
 ### No Open Anyway button
 
 1. Check that the alert was about an unverified developer. For a different warning, follow the matching section above.
-2. Apple says the option is available for [about an hour after an opening attempt](https://support.apple.com/guide/mac-help/open-an-app-by-overriding-security-settings-mh40617/mac). If it expired and you trust the verified copy, try opening **Applications → Cove 2.0 Preview** once and return to **Privacy & Security**.
+2. Apple says the option is available for [about an hour after an opening attempt](https://support.apple.com/guide/mac-help/open-an-app-by-overriding-security-settings-mh40617/mac). If it expired and you trust the verified copy, try opening **Applications → Cove** once and return to **Privacy & Security**.
 3. If the entry is still missing, don’t change the Mac’s security policy. Ask your administrator on a managed Mac, or [report the exact message](#report-a-problem).
 
 ## Damage or malware alert
@@ -47,34 +47,34 @@
 ## Check your Mac and installer
 
 1. Choose **Apple menu  → About This Mac**. Check for an Apple chip and macOS 14 or later. The downloadable `arm64` build won’t run on an Intel Mac.
-2. Open the [official 2.0.0 release](https://github.com/balakid22/Cove/releases/tag/v2.0.0). Under **Assets**, download **Cove-Preview-2.0.0-arm64.dmg**. The source archives, `.sig` and `.sha256` files are not installers.
+2. Open the [official 2.0.2 release](https://github.com/balakid22/Cove/releases/tag/v2.0.2). Under **Assets**, download **Cove.dmg**. The source archives, `.sig` and `.sha256` files are not installers.
 3. To compare the file with the published build, open **Terminal** and run the following read-only command if you saved it in Downloads.
 
    ```sh
-   shasum -a 256 ~/Downloads/Cove-Preview-2.0.0-arm64.dmg
+   shasum -a 256 ~/Downloads/Cove.dmg
    ```
 
-   For **2.0.0 only**, the first 64 characters must match this value.
+   For **2.0.2 only**, the first 64 characters must match this value.
 
    ```text
-   c36dc3241e499f7de60dfb033b4bdec6171765503f8ba832b72592e32f155b31
+   c1abf325b800e1ec587a3d4bd476120b308d009e8cb4b3e6dd39133253bd19ca
    ```
 
    A match shows the file matches this release. It cannot verify the author’s identity or rule out malware. If Terminal says it can’t find the file, check the filename and download location. For another version, use that release’s checksum.
-4. If Cove is already running, [save temporary items and quit it](#find-the-wave) before replacing the app. Open the DMG and drag **Cove 2.0 Preview** onto the **Applications** shortcut.
+4. If Cove is already running, [save temporary items and quit it](#find-the-wave) before replacing the app. [Back up any older Swift copy](GUIDE.md#switching-versions) outside Applications. Open the DMG and drag **Cove** onto the **Applications** shortcut.
 
    <img src="Docs/Troubleshooting/Install.png" width="694" alt="Cove disk image in Finder. Drag the teal wave app onto the blue Applications folder.">
 
-5. Wait for copying to finish. Eject the Cove disk image in Finder, then open **Finder → Applications → Cove 2.0 Preview**. If a warning appears, return to the [message table](#cove-wont-open).
+5. Wait for copying to finish. Eject the Cove disk image in Finder, then open **Finder → Applications → Cove**. If a warning appears, return to the [message table](#cove-wont-open).
 
 ## Find the wave
 
-1. Look for the wave marked **2.0** in the menu bar and choose **Settings…**. Cove runs without a Dock icon.
-2. If the panel sits too low, open **Appearance** and turn off **Show below the original Cove**. An idle or paused panel is black. Exit full screen and check the trigger in [Behavior](GUIDE.md#behavior).
+1. Look for the wave marked **Cove** in the menu bar and choose **Settings…**. Cove runs without a Dock icon.
+2. If the panel sits too low, open **Appearance** and turn off **Move panel down 84 pt**. An idle or paused panel is black. Exit full screen and check the trigger in [Behavior](GUIDE.md#behavior).
 3. If you see two panels, 0.12.4 may still be running. Before quitting either version, save temporary Shelf attachments in Finder and keep any clipboard entries you need. Enable [Launch at Login](GUIDE.md#launch-at-login) in just one app.
-4. If no wave appears, look for **CovePreview** in Activity Monitor. If it is absent, open **Applications → Cove 2.0 Preview**. If it repeatedly quits, [report the problem](#report-a-problem).
+4. If no wave appears, look for **Cove** in Activity Monitor. If it is absent, open **Applications → Cove**. If it repeatedly quits, [report the problem](#report-a-problem).
 
-<img src="Docs/v2/Settings1.png" width="560" alt="Cove 2.0 Appearance with Show below the original Cove turned off">
+<img src="Docs/v2/Settings1.png" width="560" alt="Cove 2.0 Appearance with Move panel down 84 pt turned off">
 
 ## Check a feature
 

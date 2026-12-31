@@ -75,7 +75,7 @@ impl Scene {
     pub fn open_settings(&mut self, page: usize) {
         if self.lab.settings.win.is_null() {
             let win = window(cls("NSWindow"), rect(0., 0., 642., 510.), 3);
-            v!(win,"setTitle:",ns("Cove 2.0 Preview  ·  Settings")=>Id);
+            v!(win,"setTitle:",ns("Cove  ·  Settings")=>Id);
             v!(win,"setAppearance:",m!(cls("NSAppearance"),"appearanceNamed:",ns("NSAppearanceNameDarkAqua")=>Id)=>Id);
             v!(win,"setDelegate:",self.target=>Id);
             v!(win, "center");
@@ -123,7 +123,7 @@ impl Scene {
         label(
             side,
             rect(56., 457., 106., 24.),
-            "Cove 2.0",
+            "Cove",
             17.,
             0.3,
             WHITE,
@@ -157,7 +157,7 @@ impl Scene {
         label(
             side,
             rect(16., 37., 140., 20.),
-            "Preview  ·  2.0.0",
+            concat!("Version ", env!("CARGO_PKG_VERSION")),
             12.,
             0.21,
             WHITE,
@@ -167,7 +167,7 @@ impl Scene {
             side,
             rect(16., 17., 142., 20.),
             if self.lab.prefs_ok {
-                "Separate profile"
+                "Apple silicon"
             } else {
                 "Settings read-only"
             },
@@ -233,9 +233,9 @@ impl Scene {
                     if !a.error.is_empty() {
                         &a.error
                     } else if a.login == 2 {
-                        "Approve Cove 2.0 Preview in Login Items to finish."
+                        "Approve Cove in Login Items to finish."
                     } else {
-                        "Login applies only to Cove 2.0 Preview."
+                        "Start Cove automatically when you sign in."
                     },
                 );
                 button(p, rect(285., 14., 167., 30.), t, 121, "Reset Behavior");
@@ -249,7 +249,7 @@ impl Scene {
                     &["Notch", "Dynamic Island"],
                     c.island as usize,
                 );
-                toggle(p, t, 367., 131, "Show below the original Cove", c.offset);
+                toggle(p, t, 367., 131, "Move panel down 84 pt", c.offset);
                 segment(
                     p,
                     rect(20., 323., 432., 31.),
@@ -416,7 +416,7 @@ impl Scene {
                 small(
                     p,
                     82.,
-                    "Notes and local tasks use a separate, unencrypted notebook.",
+                    "Notes and local tasks use an unencrypted local notebook.",
                 );
                 button(p, rect(21., 29., 205., 31.), t, 185, "Privacy & Security…");
             }
@@ -449,8 +449,8 @@ impl Scene {
                         },
                     );
                 }
-                small(p, 94., "Only a signed preview release can update this app.");
-                small(p, 69., "The regular Cove installer stays separate.");
+                small(p, 94., "Cove verifies each update with the built-in signing key.");
+                small(p, 69., "Keep Cove.app in Applications for updates.");
                 if self.lab.updates.confirm {
                     small(p, 32., "Restarting clears the Shelf and clipboard history.")
                 }

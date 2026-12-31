@@ -2,13 +2,13 @@
   <img src="Docs/Cove.png" width="92" alt="Cove app icon">
 </p>
 
-<h1 align="center">Cove 2.0</h1>
+<h1 align="center">Cove</h1>
 
 <p align="center">Control music, drop files and keep quick notes at the top of your Mac’s display.</p>
 
 <p align="center">
-  <a href="https://github.com/balakid22/Cove/releases/download/v2.0.0/Cove-Preview-2.0.0-arm64.dmg"><strong>Download Cove 2.0 for Apple silicon</strong></a> ·
-  <a href="https://github.com/balakid22/Cove/releases/tag/v2.0.0">Release notes &amp; checksums</a> ·
+  <a href="https://github.com/balakid22/Cove/releases/download/v2.0.2/Cove.dmg"><strong>Download Cove 2.0.2 for Apple silicon</strong></a> ·
+  <a href="https://github.com/balakid22/Cove/releases/tag/v2.0.2">Release notes &amp; checksums</a> ·
   <a href="GUIDE.md">User guide</a> ·
   <a href="DEVELOPMENT.md">Build from source</a>
 </p>
@@ -21,15 +21,17 @@
 **Apple silicon · macOS 14 or later.** The optional live waveform requires macOS 14.2 or later. The app is written in Rust and uses native macOS frameworks. You only need Rust to build it yourself.
 
 > [!IMPORTANT]
-> **Cove 2.0 Preview** is the name of the app in this release. It is signed locally and has no Apple notarization. macOS may block it. Before deciding whether to open it, check the download and read [Apple’s security guidance](https://support.apple.com/en-us/102445). Keep macOS security protections enabled.
+> **Cove is signed locally** and has no Apple notarization. macOS may block it. Before deciding whether to open it, check the download and read [Apple’s security guidance](https://support.apple.com/en-us/102445). Keep macOS security protections enabled.
 >
 > **Cove won’t open?** Follow the illustrated guide in [English](TROUBLESHOOTING.md) or [Filipino](Docs/Troubleshooting/Filipino.md).
 
 ## Install
 
-1. Download [Cove-Preview-2.0.0-arm64.dmg](https://github.com/balakid22/Cove/releases/download/v2.0.0/Cove-Preview-2.0.0-arm64.dmg). [Verify the disk image](TROUBLESHOOTING.md#check-your-mac-and-installer) before opening it.
-2. Drag **Cove 2.0 Preview.app** to **Applications**. Keep its name for updates. Eject the disk image, then open the app from Applications.
-3. Click the **2.0** wave in the menu bar. Go to **Settings → Appearance** and turn off **Show below the original Cove** to put the panel at the top edge. Choose **Notch** or **Dynamic Island**.
+**Already using Cove?** [Check your upgrade steps first](#upgrading). The older Swift app has the same filename.
+
+1. Download [Cove.dmg](https://github.com/balakid22/Cove/releases/download/v2.0.2/Cove.dmg). [Verify the disk image](TROUBLESHOOTING.md#check-your-mac-and-installer) before opening it.
+2. Drag **Cove.app** to **Applications**. Keep its name for updates. Eject the disk image, then open the app from Applications.
+3. Click **Cove** in the menu bar. In **Settings → Appearance**, choose **Notch** or **Dynamic Island**.
 4. In **Mini Player**, connect the desktop players you use. For automatic startup, turn on **Behavior → Launch at Login**.
 
 ## What you can do
@@ -45,11 +47,13 @@
 
 [Customize Cove](GUIDE.md#customize-cove) with hover, click or trackpad gestures, glass or solid black, custom colors, spring timing, tab order and fullscreen behavior. When playback pauses, the compact panel goes black.
 
-## Switching from 0.12.4
+## Upgrading
 
-Install 2.0 manually once. The two versions have separate update channels, permissions, settings and notebooks. Your old notes stay with the old app. Save any temporary Shelf items or clipboard entries before quitting. Enable **Launch at Login** in only one version.
+- **2.0.0** — Choose **Check for Updates…** and install 2.0.1. After it restarts, check again and install 2.0.2. The intermediate release lets your existing updater recognize the new name. Settings and notes stay in place.
+- **2.0.1** — Check once more to install **Cove.app**. If an older **Cove.app** is in Applications, quit it and move it to a backup folder first. Cove will never replace that separate copy during the move.
+- **0.12.4** — Save temporary items, disable the old login item, quit the app and back it up outside Applications before installing 2.0.2 manually. The Swift app uses separate settings and notes.
 
-Keep **Cove.app** if you want to switch back. See [switching and rollback](GUIDE.md#switching-versions), the [0.12.4 installer](https://github.com/balakid22/Cove/releases/tag/v0.12.4) and the [legacy Swift source and guides](https://github.com/balakid22/Cove/tree/legacy/0.12).
+Save temporary Shelf and clipboard items before each restart. Check **Launch at Login** after the move. [Switching and rollback](GUIDE.md#switching-versions) · [0.12.4 installer](https://github.com/balakid22/Cove/releases/tag/v0.12.4) · [Swift source](https://github.com/balakid22/Cove/tree/legacy/0.12)
 
 ## Privacy and updates
 
@@ -59,8 +63,8 @@ Keep **Cove.app** if you want to switch back. See [switching and rollback](GUIDE
 
 ## Build locally
 
-Run `bash build.sh` on an Apple silicon Mac with Rust, Cargo and Xcode Command Line Tools. The script runs the tests and builds `target/Cove 2.0 Preview.app`. [Development guide](DEVELOPMENT.md) · [MIT license](LICENSE)
+Run `bash build.sh` on an Apple silicon Mac with Rust, Cargo and Xcode Command Line Tools. The script runs the tests and builds `target/Cove.app`. [Development guide](DEVELOPMENT.md) · [MIT license](LICENSE)
 
 ## Known limitations and feedback
 
-The Spotify controls and waveform have been tested live. Live Apple Music playback, an actual AirDrop transfer, a full restart with 2.0 at login and an end-to-end upgrade between 2.0 builds still need verification. [Report a problem](TROUBLESHOOTING.md#report-a-problem).
+The Spotify controls and waveform have been tested live. Live Apple Music playback, an actual AirDrop transfer, and a full Mac restart with the renamed app at login still need verification. [Report a problem](TROUBLESHOOTING.md#report-a-problem).

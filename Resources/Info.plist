@@ -3,38 +3,36 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Cove 2.0 Preview</string>
+	<string>Cove</string>
 	<key>CFBundleExecutable</key>
-	<string>CovePreview</string>
+	<string>Cove</string>
 	<key>CFBundleIconFile</key>
 	<string>Cove.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.cove.preview2</string>
 	<key>CFBundleName</key>
-	<string>Cove 2.0 Preview</string>
+	<string>Cove</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.0</string>
+	<string>2.0.2</string>
 	<key>CFBundleVersion</key>
-	<string>20</string>
+	<string>22</string>
 	<key>CoveUpdatePublicKey</key>
 	<string>yhIbzf0Gpa4tU0kXxJzmfQFf810WbsQTja44ISzT03g=</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>LSMultipleInstancesProhibited</key>
-	<true/>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Cove 2.0 Preview uses Automation to show the current track and artwork and control playback in the music player you connect.</string>
+	<string>Cove uses Automation to show the current track and artwork and control playback in the music player you connect.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Cove 2.0 Preview measures the selected music player’s output for the live waveform. No microphone is used and no audio is saved or shared.</string>
+	<string>Cove measures the selected music player’s output for the live waveform. No microphone is used and no audio is saved or shared.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Cove 2.0 Preview reads your calendar to display today’s schedule and count down to your next event.</string>
+	<string>Cove reads your calendar to display today’s schedule and count down to your next event.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Cove 2.0 Preview shows your unfinished reminders and lets you add and complete items in Apple Reminders.</string>
+	<string>Cove shows your unfinished reminders and lets you add and complete items in Apple Reminders.</string>
 </dict>
 </plist>

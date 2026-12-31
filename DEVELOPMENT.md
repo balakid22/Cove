@@ -4,7 +4,7 @@ The root of `main` contains the Rust application. For the Swift package, origina
 
 ## Build and try it
 
-Use an Apple silicon Mac, Xcode Command Line Tools and a current Rust toolchain with Cargo. The deployment target is macOS 14.0. The optional audio tap requires macOS 14.2 or later.
+Use an Apple silicon Mac, Xcode Command Line Tools and a current Rust toolchain with Cargo (tested with 1.101.0). The deployment target is macOS 14.0. The optional audio tap requires macOS 14.2 or later.
 
 ```sh
 git clone https://github.com/balakid22/Cove.git
@@ -12,7 +12,7 @@ cd Cove
 bash build.sh
 ```
 
-The script runs the release tests with the pinned Cargo lockfile, builds the executable and signs a local app with the bundled entitlements. It remaps local source paths in the release binary. The output is `target/Cove 2.0 Preview.app`.
+The script runs the release tests with the pinned Cargo lockfile, builds the executable and signs a local app with the bundled entitlements. It remaps local source paths in the release binary. The output is `target/Cove.app`.
 
 - `make test` runs the Rust tests, including the native pasteboard and image fixtures.
 - `make app` runs the same steps as `bash build.sh`.
@@ -35,10 +35,10 @@ The `diagnostics` feature enables internal fixture commands. Shipping builds use
 
 ## Release checks
 
-Use the published installer to run the signature and tampering test against the pinned update key. Put its matching `.dmg.sig` alongside the file.
+Use the signed installer matching this checkout to test the signature, tamper detection, read-only mount, bundle validation, staging and swap in a temporary folder. Put its matching `.dmg.sig` alongside the file.
 
 ```sh
-COVE_TEST_DMG="$HOME/Downloads/Cove-Preview-2.0.0-arm64.dmg" make test
+COVE_TEST_DMG="$HOME/Downloads/Cove.dmg" make test
 ```
 
 A checksum identifies the exact image. The signature binds the image to the update key. Neither gives the app Apple notarization.
@@ -48,6 +48,10 @@ Before a release, exercise both shapes, all six tabs, permissions, local persist
 ## Maintainer packaging
 
 1. Update the Cargo package version, lockfile and `CFBundleShortVersionString` together. Increase `CFBundleVersion`. Preserve the bundle identity, executable name and update public key.
-2. Keep the app named `Cove 2.0 Preview.app` in the image. The 2.0 updater expects `Cove-Preview-X.Y.Z-arm64.dmg` and its detached `.dmg.sig` on the matching numeric `vX.Y.Z` release. The older Swift updater deliberately uses a separate filename.
+2. Keep the app named `Cove.app` in the image. Publish `Cove.dmg`, `Cove.dmg.sig` and `Cove.dmg.sha256` on each matching numeric `vX.Y.Z` release. The Swift updater uses a separate filename. The [2.0.1 transition](https://github.com/balakid22/Cove/tree/v2.0.1) must remain available to the hardcoded 2.0.0 updater.
 3. With the existing maintainer key in the login Keychain, run `make release`. This runs packaging and the local [signing utility](Tools/SignUpdate.swift). Keep signing keys, test profiles, personal files and build logs private.
 4. Verify the image, signature and checksum before publishing all three assets. Download them again and compare them with your local release files. Check both manual and automatic update discovery. Preserve earlier tags and published assets.
+
+## Restart safety
+
+Keep the existing bundle identifier, profile lookup and public key. The replacement signals startup by locking its bundle directory before waiting for the previous instance to release the profile. The previous instance rolls back a failed launch. The profile lock enforces a single active writer. Enabling `LSMultipleInstancesProhibited` would prevent the new process from starting during the handoff.

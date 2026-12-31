@@ -4,8 +4,10 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     os::unix::fs::DirBuilderExt,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::Command,
+    time::{Duration, Instant},
 };
 const KEY: [u8; 32] = [
     202, 18, 27, 205, 253, 6, 165, 174, 45, 83, 73, 23, 196, 156, 230, 125, 1, 95, 243, 93, 22,
@@ -13,7 +15,8 @@ const KEY: [u8; 32] = [
 ];
 const BASE: &str = "https://github.com/balakid22/Cove/releases";
 const API: &str = "https://api.github.com/repos/balakid22/Cove/releases?per_page=100";
-const APP: &str = "Cove 2.0 Preview.app";
+const APP: &str = "Cove.app";
+const IMAGE: &str = "Cove.dmg";
 fn version(s: &str) -> Option<[u32; 3]> {
     let v: Vec<_> = s
         .split('.')
@@ -43,7 +46,7 @@ fn parse(bytes: &[u8], beta: bool) -> Option<Option<Release>> {
             continue;
         }
 
-        let n = format!("Cove-Preview-{v}-arm64.dmg");
+        let n = IMAGE;
         let mut r = Release {
             ver: v.into(),
             size: 0,
@@ -130,9 +133,9 @@ impl Scene {
                 u.checking = false;
                 u.status = match result {
                     None => "GitHub unavailable. Try again later.".into(),
-                    Some(None) => "No newer preview on this channel.".into(),
+                    Some(None) => "Cove is up to date.".into(),
                     Some(Some(r)) => {
-                        let msg = format!("Cove {} Preview is available.", r.ver);
+                        let msg = format!("Cove {} is available.", r.ver);
                         u.pending = startup;
                         u.release = Some(r);
                         msg
@@ -184,7 +187,7 @@ impl Scene {
         label(
             p,
             rect(50., 9., 175., 17.),
-            "Cove Preview update",
+            "Cove update",
             11.,
             0.,
             MUTED,
@@ -222,7 +225,7 @@ impl Scene {
                 } else {
                     u.busy = true;
                     u.confirm = false;
-                    u.status = "Downloading and verifying the preview update…".into();
+                    u.status = "Downloading and verifying the update…".into();
                     let r = u.release.clone().unwrap();
                     std::thread::spawn(move || {
                         let _pool = Pool::new();
@@ -255,10 +258,12 @@ fn run(binary: &str, args: &[&str]) -> bool {
         .output()
         .is_ok_and(|v| v.status.success())
 }
-fn validate(path: &Path, r: &Release) -> Option<()> {
+fn validate(path: &Path, r: &Release, installed_build: u32) -> Option<()> {
     let plist = path.join("Contents/Info.plist");
-    if path.canonicalize().ok()? != path
-        || !fs::symlink_metadata(path.join("Contents/MacOS/CovePreview"))
+    if path.file_name()? != APP
+        || path.canonicalize().ok()? != path
+        || !fs::symlink_metadata(&plist).ok()?.is_file()
+        || !fs::symlink_metadata(path.join("Contents/MacOS/Cove"))
             .ok()?
             .is_file()
     {
@@ -274,10 +279,12 @@ fn validate(path: &Path, r: &Release) -> Option<()> {
         }
     };
     if field("CFBundleIdentifier") != "local.cove.preview2"
-        || field("CFBundleExecutable") != "CovePreview"
+        || field("CFBundleName") != "Cove"
+        || field("CFBundleDisplayName") != "Cove"
+        || field("CFBundleExecutable") != "Cove"
         || field("CFBundleShortVersionString") != r.ver
         || field("CoveUpdatePublicKey") != "yhIbzf0Gpa4tU0kXxJzmfQFf810WbsQTja44ISzT03g="
-        || field("CFBundleVersion").parse::<u32>().ok()? <= string(m!(m!(cls("NSBundle"),"mainBundle"),"objectForInfoDictionaryKey:",ns("CFBundleVersion")=>Id)).parse::<u32>().ok()?
+        || field("CFBundleVersion").parse::<u32>().ok()? <= installed_build
     {
         return None;
     }
@@ -304,6 +311,7 @@ fn validate(path: &Path, r: &Release) -> Option<()> {
 struct Staged {
     dir: PathBuf,
     dst: PathBuf,
+    original: (u64, u64),
     ready: PathBuf,
     keep: bool,
 }
@@ -314,45 +322,106 @@ impl Drop for Staged {
         }
     }
 }
-impl Staged {
-    fn activate(mut self) -> bool {
-        use std::{ffi::CString, os::unix::ffi::OsStrExt};
-        extern "C" {
-            fn renamex_np(a: *const i8, b: *const i8, f: u32) -> i32;
+// The app can be replaced while a download is in flight. Never replace
+// another bundle moved to the same path after the update started.
+fn identity(path: &Path) -> Option<(u64, u64)> {
+    let m = fs::symlink_metadata(path).ok()?;
+    m.is_dir().then_some((m.dev(), m.ino()))
+}
+fn running_bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    Some(exe.ancestors().nth(3)?.to_owned())
+}
+// "open" can succeed without starting a new instance. The incoming process
+// holds a shared lock on the *new* bundle before waiting for the old profile.
+// No user-controlled file paths or commands are passed to either process.
+pub fn signal_start() -> Option<fs::File> {
+    let path = running_bundle()?;
+    if path.file_name()? != APP {
+        return None;
+    }
+    let file = fs::File::open(path).ok()?;
+    file.lock_shared().ok()?;
+    Some(file)
+}
+fn launch(path: &Path) -> bool {
+    let Ok(probe) = fs::File::open(path) else {
+        return false;
+    };
+    if probe.try_lock().is_err() || probe.unlock().is_err() {
+        return false;
+    }
+    if !run(
+        "/usr/bin/open",
+        &["-n", path.to_str().unwrap(), "--args", "--cove-update"],
+    ) {
+        return false;
+    }
+    let deadline = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < deadline {
+        match probe.try_lock() {
+            Err(fs::TryLockError::WouldBlock) => return true,
+            Ok(()) if probe.unlock().is_ok() => std::thread::sleep(Duration::from_millis(25)),
+            _ => return false,
         }
-        let from = CString::new(self.ready.as_os_str().as_bytes()).unwrap();
-        let dst = CString::new(self.dst.as_os_str().as_bytes()).unwrap();
-        let swap = || unsafe { renamex_np(from.as_ptr(), dst.as_ptr(), 2) == 0 };
-        if !swap() {
+    }
+    false
+}
+fn rename(a: &Path, b: &Path, flags: u32) -> bool {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    extern "C" {
+        fn renamex_np(a: *const i8, b: *const i8, flags: u32) -> i32;
+    }
+    let Ok(a) = CString::new(a.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let Ok(b) = CString::new(b.as_os_str().as_bytes()) else {
+        return false;
+    };
+    unsafe { renamex_np(a.as_ptr(), b.as_ptr(), flags) == 0 }
+}
+const SWAP: u32 = 2;
+impl Staged {
+    fn activate(self) -> bool {
+        self.replace(launch)
+    }
+    fn replace(mut self, start: impl FnOnce(&Path) -> bool) -> bool {
+        if identity(&self.dst) != Some(self.original) || !rename(&self.ready, &self.dst, SWAP) {
             return false;
         }
         self.keep = true;
-        if !run("/usr/bin/open", &["-n", self.dst.to_str().unwrap()]) {
-            self.keep = !swap();
+        if identity(&self.ready) != Some(self.original) || !start(&self.dst) {
+            self.keep = !rename(&self.ready, &self.dst, SWAP);
             return false;
         }
         true
     }
 }
 fn stage(r: &Release) -> Option<Staged> {
-    let dst = std::env::current_exe()
-        .ok()?
-        .canonicalize()
-        .ok()?
-        .ancestors()
-        .nth(3)?
-        .to_path_buf();
+    let dst = running_bundle()?;
     if dst.file_name()? != APP || dst.parent()?.file_name()? != "Applications" {
         return None;
     }
-    let url = format!("{BASE}/download/v{0}/Cove-Preview-{0}-arm64.dmg", r.ver);
+    let original = identity(&dst)?;
+    let installed_build = string(m!(m!(cls("NSBundle"),"mainBundle"),"objectForInfoDictionaryKey:",ns("CFBundleVersion")=>Id)).parse::<u32>().ok()?;
+    let url = format!("{BASE}/download/v{}/{IMAGE}", r.ver);
     let sig = fetch(&format!("{url}.sig"), 64, false)?;
     let v = fetch(&url, r.size, false)?;
-    if v.len() != r.size || !valid(&v, &sig, r.digest.as_deref()) {
+    prepare(r, &sig, &v, dst, original, installed_build)
+}
+fn prepare(
+    r: &Release,
+    sig: &[u8],
+    v: &[u8],
+    dst: PathBuf,
+    original: (u64, u64),
+    installed_build: u32,
+) -> Option<Staged> {
+    if v.len() != r.size || !valid(v, sig, r.digest.as_deref()) {
         return None;
     }
     let dir = dst.parent()?.join(format!(
-        ".CovePreview-{}",
+        ".Cove-{}",
         string(m!(m!(cls("NSUUID"), "UUID"), "UUIDString"))
     ));
     fs::DirBuilder::new().mode(0o700).create(&dir).ok()?;
@@ -360,9 +429,10 @@ fn stage(r: &Release) -> Option<Staged> {
         ready: dir.join(APP),
         dir,
         dst,
+        original,
         keep: false,
     };
-    let dmg = out.dir.join("Rust.dmg");
+    let dmg = out.dir.join(IMAGE);
     let mnt = out.dir.join("image");
     fs::write(&dmg, v).ok()?;
     fs::create_dir(&mnt).ok()?;
@@ -383,8 +453,8 @@ fn stage(r: &Release) -> Option<Staged> {
         return None;
     }
     out.keep = true;
-    let copied =
-        validate(&img, r).is_some() && run("/usr/bin/ditto", &[img.to_str()?, out.ready.to_str()?]);
+    let copied = validate(&img, r, installed_build).is_some()
+        && run("/usr/bin/ditto", &[img.to_str()?, out.ready.to_str()?]);
     if !run("/usr/bin/hdiutil", &["detach", volume]) {
         return None;
     }
@@ -393,7 +463,7 @@ fn stage(r: &Release) -> Option<Staged> {
     if !copied {
         return None;
     }
-    validate(&out.ready, r)?;
+    validate(&out.ready, r, installed_build)?;
     Some(out)
 }
 fn path_for(dir: &Path) -> Option<PathBuf> {
@@ -404,9 +474,84 @@ fn path_for(dir: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn temporary_root() -> PathBuf {
+        let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
+            "cove-qa-{}",
+            string(m!(m!(cls("NSUUID"), "UUID"), "UUIDString"))
+        ));
+        fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        root
+    }
+    #[test]
+    fn restore_after_failed_launch_and_preserve_unrelated_copies() {
+        let _pool = Pool::new();
+        let root = temporary_root();
+        let dst = root.join(APP);
+        fs::create_dir(&dst).unwrap();
+        let original = identity(&dst).unwrap();
+        let make = || {
+            let dir = root.join("staged");
+            let ready = dir.join(APP);
+            fs::create_dir_all(&ready).unwrap();
+            Staged {
+                dir,
+                ready,
+                original,
+                dst: dst.clone(),
+                keep: false,
+            }
+        };
+        let first = make();
+        let candidate = identity(&first.ready);
+        assert!(!first.replace(|path| {
+            assert_eq!(identity(path), candidate);
+            false
+        }));
+        assert_eq!(identity(&dst), Some(original));
+        let replaced = make();
+        fs::rename(&dst, root.join("moved")).unwrap();
+        fs::create_dir(&dst).unwrap();
+        let other = identity(&dst);
+        assert!(!replaced.replace(|_| panic!("wrong app")));
+        assert_eq!(identity(&dst), other);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn signed_release_staging() {
+        let Some(path) = std::env::var_os("COVE_TEST_DMG") else {
+            return;
+        };
+        let _pool = Pool::new();
+        let bytes = fs::read(&path).unwrap();
+        let mut sig = path;
+        sig.push(".sig");
+        let signature = fs::read(sig).unwrap();
+        let root = temporary_root();
+        let dst = root.join(APP);
+        fs::create_dir(&dst).unwrap();
+        let original = identity(&dst).unwrap();
+        let r = Release {
+            ver: env!("CARGO_PKG_VERSION").to_owned(),
+            size: bytes.len(),
+            digest: Some(format!("sha256:{:x}", Sha256::digest(&bytes))),
+        };
+        let stage = prepare(&r, &signature, &bytes, dst.clone(), original, 0)
+            .expect("signed image should mount, validate, copy and detach");
+        assert!(validate(&stage.ready, &r, u32::MAX).is_none());
+        let wrong = Release {
+            ver: "0.0.0".into(),
+            ..r.clone()
+        };
+        assert!(validate(&stage.ready, &wrong, 0).is_none());
+        let backup = stage.ready.clone();
+        assert!(stage.replace(|path| validate(path, &r, 0).is_some()));
+        assert_eq!(identity(&backup), Some(original));
+        assert_ne!(identity(&dst), Some(original));
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn channel() {
-        let j=br#"[{"tag_name":"v2.0.1","prerelease":true,"draft":false,"assets":[{"name":"Cove-2.0.1-arm64.dmg","state":"uploaded","size":1234}]},{"tag_name":"v1.0.0/../../","draft":false,"prerelease":false}]"#;
+        let j=br#"[{"tag_name":"v2.7.1","prerelease":true,"draft":false,"assets":[{"name":"Cove-2.7.1-arm64.dmg","state":"uploaded","size":1234}]},{"tag_name":"v1.0.0/../../","draft":false,"prerelease":false}]"#;
         assert!(parse(j, false).unwrap().is_none());
         assert!(parse(j, true).unwrap().is_none())
     }
@@ -420,6 +565,9 @@ mod tests {
             sig_path.push(".sig");
             let sig = fs::read(sig_path).expect("read the matching .sig");
             assert!(valid(&bytes, &sig, None));
+            let digest = format!("sha256:{:x}", Sha256::digest(&bytes));
+            assert!(valid(&bytes, &sig, Some(&digest)));
+            assert!(!valid(&bytes, &sig, Some("sha256:wrong")));
             bytes[0] ^= 1;
             assert!(!valid(&bytes, &sig, None));
         }
@@ -432,7 +580,7 @@ impl Scene {
         assert!(self.lab.fixture);
         self.lab.updates.pending = true;
         self.lab.updates.release = Some(Release {
-            ver: "2.0.1".into(),
+            ver: "2.1.0".into(),
             size: 8192,
             digest: None,
         });
@@ -441,15 +589,15 @@ impl Scene {
     }
 }
 #[cfg(test)]
-mod preview_tests {
+mod release_tests {
     use super::*;
     #[test]
     fn release_priority_and_channel() {
         use serde_json::json;
         let make = |v: &str| {
             json!({"tag_name":format!("v{v}"),"draft":false,"prerelease":false,"assets":[
-        {"name":format!("Cove-Preview-{v}-arm64.dmg"),"state":"uploaded","size":1234},
-        {"name":format!("Cove-Preview-{v}-arm64.dmg.sig"),"state":"uploaded","size":64}]})
+        {"name":"Cove.dmg","state":"uploaded","size":1234},
+        {"name":"Cove.dmg.sig","state":"uploaded","size":64}]})
         };
         let mut missing = make("2.4.0");
         missing["assets"][1]["size"] = json!(0);
@@ -467,8 +615,8 @@ mod preview_tests {
         assert!(version("2.3.4-rc1").is_none());
     }
     #[test]
-    fn preview_only() {
-        let j=br#"[{"tag_name":"v2.0.1","draft":false,"prerelease":true,"assets":[{"name":"Cove-Preview-2.0.1-arm64.dmg","state":"uploaded","size":8192},{"name":"Cove-Preview-2.0.1-arm64.dmg.sig","state":"uploaded","size":64}]}]"#;
-        assert_eq!(parse(j, true).unwrap().unwrap().size, 8192)
+    fn reject_legacy_assets() {
+        let j=br#"[{"tag_name":"v2.7.1","draft":false,"prerelease":true,"assets":[{"name":"Cove-Preview-2.7.1-arm64.dmg","state":"uploaded","size":8192},{"name":"Cove-Preview-2.7.1-arm64.dmg.sig","state":"uploaded","size":64}]}]"#;
+        assert!(parse(j, true).unwrap().is_none())
     }
 }

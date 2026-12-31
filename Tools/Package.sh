@@ -5,7 +5,7 @@ app=$1
 image=$2
 arch=$3
 work=$(mktemp -d "$PWD/.build/cove-package.XXXXXXXX")
-bundle="Cove 2.0 Preview.app"
+bundle="Cove.app"
 stage="$work/stage"
 mount="$work/check"
 attached=false
@@ -27,21 +27,24 @@ cp -X LICENSE "$stage/LICENSE.txt"
 cp -X Resources/Cove.icns "$stage/.VolumeIcon.icns"
 SetFile -a C "$stage"
 
-hdiutil create -quiet -fs HFS+ -format UDZO -volname "Cove 2.0 Preview" -srcfolder "$stage" "$work/Cove.dmg"
+hdiutil create -quiet -fs HFS+ -format UDZO -volname "Cove" -srcfolder "$stage" "$work/Cove.dmg"
 hdiutil verify -quiet "$work/Cove.dmg"
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount" "$work/Cove.dmg"
 attached=true
 copy="$mount/$bundle"
 codesign --verify --deep --strict --verbose=2 "$copy"
 plutil -lint "$copy/Contents/Info.plist"
-lipo -verify_arch "$arch" "$copy/Contents/MacOS/CovePreview"
-test -x "$copy/Contents/MacOS/CovePreview"
+lipo -verify_arch "$arch" "$copy/Contents/MacOS/Cove"
+test -x "$copy/Contents/MacOS/Cove"
 test "$(plutil -extract CFBundleIdentifier raw "$copy/Contents/Info.plist")" = local.cove.preview2
-test "$(plutil -extract CFBundleExecutable raw "$copy/Contents/Info.plist")" = CovePreview
+test "$(plutil -extract CFBundleExecutable raw "$copy/Contents/Info.plist")" = Cove
+for field in CFBundleDisplayName CFBundleName; do
+    test "$(plutil -extract "$field" raw "$copy/Contents/Info.plist")" = Cove
+done
 cmp "Resources/Install Cove.txt" "$mount/Install Cove.txt"
 cmp LICENSE "$mount/LICENSE.txt"
 test "$(readlink "$mount/Applications")" = /Applications
-cmp "$app/Contents/MacOS/CovePreview" "$copy/Contents/MacOS/CovePreview"
+cmp "$app/Contents/MacOS/Cove" "$copy/Contents/MacOS/Cove"
 cmp Resources/Cove.icns "$copy/Contents/Resources/Cove.icns"
 cmp Resources/Info.plist "$copy/Contents/Info.plist"
 hdiutil detach -quiet "$mount"
