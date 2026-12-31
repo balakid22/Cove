@@ -1,3 +1,5 @@
+These are the archived 2.0.0 instructions. For the current version use the [latest guide](https://github.com/balakid22/Cove/blob/main/GUIDE.md). For the 2.0.1 update see [installation steps](https://github.com/balakid22/Cove/tree/v2.0.1#install).
+
 # Using Cove 2.0
 
 [Download and install](README.md#install) · [English troubleshooting](TROUBLESHOOTING.md) · [Filipino troubleshooting](Docs/Troubleshooting/Filipino.md) · [Older Swift guide](https://github.com/balakid22/Cove/blob/legacy/0.12/GUIDE.md)

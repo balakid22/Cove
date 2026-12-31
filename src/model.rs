@@ -70,7 +70,7 @@ impl Default for Config {
             glass: false,
             shade: 0.50,
             rgb: COLORS[0],
-            offset: true,
+            offset: false,
             wave: false,
             follow: 0,
             linked: [false; 4],
@@ -137,8 +137,44 @@ pub struct Book {
     pub tasks: Vec<(String, bool)>,
 }
 pub fn home() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").expect("Mac home"))
-        .join("Library/Application Support/Cove 2.0 Preview")
+    static PROFILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    PROFILE
+        .get_or_init(|| {
+            let base = PathBuf::from(std::env::var_os("HOME").expect("Mac home"))
+                .join("Library/Application Support");
+            profile_path(&base)
+        })
+        .clone()
+}
+fn profile_path(base: &Path) -> PathBuf {
+    // Reuse the 2.0.0 notebook in place. The Swift app owns "Cove".
+    let current = base.join("Cove 2");
+    let old = base.join("Cove 2.0 Preview");
+    if !current.exists() && old.is_dir() {
+        old
+    } else {
+        current
+    }
+}
+pub fn lock_profile(dir: &Path, timeout: std::time::Duration) -> io::Result<fs::File> {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)?;
+    if !fs::symlink_metadata(dir)?.is_dir() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let lock = fs::File::open(dir)?;
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(lock),
+            Err(fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(25))
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 pub fn read<T: serde::de::DeserializeOwned + Default>(p: &Path) -> (T, bool) {
     // Never open a symlink or an unbounded special file as a notebook.
@@ -227,6 +263,33 @@ impl Stroke {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn renamed_profile_is_exclusive_and_keeps_previous_notes() {
+        let root = std::env::temp_dir().join(format!("cove-rebrand-{}", std::process::id()));
+        let old = root.join("Cove 2.0 Preview");
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("Cove")).unwrap();
+        assert_eq!(profile_path(&root), root.join("Cove 2"));
+        let lock = lock_profile(&old, std::time::Duration::ZERO).unwrap();
+        save(
+            &old.join("Notebook.json"),
+            &Book {
+                notes: "existing".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            read::<Book>(&profile_path(&root).join("Notebook.json"))
+                .0
+                .notes,
+            "existing"
+        );
+        assert!(lock_profile(&profile_path(&root), std::time::Duration::ZERO).is_err());
+        drop(lock);
+        assert!(lock_profile(&profile_path(&root), std::time::Duration::ZERO).is_ok());
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn gestures() {
         let mut s = Stroke::default();

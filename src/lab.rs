@@ -59,17 +59,35 @@ impl Lab {
 pub fn run(a: Id) {
     let id = string(m!(m!(cls("NSBundle"), "mainBundle"), "bundleIdentifier"));
     if id != "local.cove.preview2" {
-        eprintln!("Open Cove 2.0 Preview.app to run the separate application.");
+        eprintln!("Open Cove.app to start Cove.");
         return;
     }
+    // During a verified replacement the old process waits for this bundle
+    // to start. Don't read the notebook until the old process has quit.
+    let restarting = std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--cove-update");
+    let _ready = if restarting {
+        let Some(signal) = crate::updates::signal_start() else {
+            return;
+        };
+        Some(signal)
+    } else {
+        None
+    };
+    let wait = std::time::Duration::from_secs(if restarting { 12 } else { 0 });
+    let Ok(_profile) = lock_profile(&home(), wait) else {
+        eprintln!("Cove is already running or cannot open its profile.");
+        return;
+    };
     install(false, true, false);
     with(|s| {
         v!(a,"setDelegate:",s.target=>Id);
         let status = m!(cls("NSStatusBar"), "systemStatusBar");
         s.lab.status = retain(m!(status,"statusItemWithLength:",-1f64=>f64));
         let b = m!(s.lab.status, "button");
-        v!(b,"setTitle:",ns(" 2.0")=>Id);
-        v!(b,"setImage:",m!(cls("NSImage"),"imageWithSystemSymbolName:accessibilityDescription:",ns("waveform.path")=>Id,ns("Cove 2.0 Preview")=>Id)=>Id);
+        v!(b,"setTitle:",ns(" Cove")=>Id);
+        v!(b,"setImage:",m!(cls("NSImage"),"imageWithSystemSymbolName:accessibilityDescription:",ns("waveform.path")=>Id,ns("Cove")=>Id)=>Id);
         v!(b,"setImagePosition:",2isize=>isize);
         s.menu();
         let center = m!(cls("NSNotificationCenter"), "defaultCenter");
@@ -200,7 +218,7 @@ impl Scene {
         }
         let menu = m!(cls("NSMenu"), "new");
         for (n, k, key) in [
-            ("Cove 2.0 Preview", 0, ""),
+            ("Cove", 0, ""),
             (if self.pinned { "Unpin" } else { "Pin open" }, 1, ""),
             (
                 if self.lab.cfg.island {
@@ -213,7 +231,7 @@ impl Scene {
             ),
             ("Settings…", 2, ","),
             ("Check for Updates…", 4, ""),
-            ("Quit Cove 2.0 Preview", 5, "q"),
+            ("Quit Cove", 5, "q"),
         ] {
             let b = m!(menu,"addItemWithTitle:action:keyEquivalent:",ns(n)=>Id,if k==0{NIL}else{sel!("change:")}=>Id,ns(key)=>Id);
             v!(b,"setTarget:",self.target=>Id);

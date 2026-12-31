@@ -1,3 +1,5 @@
+These are the archived 2.0.0 instructions. For the current version use the [latest guide](https://github.com/balakid22/Cove/blob/main/TROUBLESHOOTING.md). For the 2.0.1 update see [installation steps](https://github.com/balakid22/Cove/tree/v2.0.1#install).
+
 # Cove won’t open
 
 [Basahin sa Filipino](Docs/Troubleshooting/Filipino.md) · [Download 2.0.0](https://github.com/balakid22/Cove/releases/tag/v2.0.0) · [User guide](GUIDE.md)

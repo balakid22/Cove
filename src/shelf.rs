@@ -49,7 +49,7 @@ impl Temp {
         let path = std::env::temp_dir()
             .canonicalize()
             .ok()?
-            .join(format!("Cove-Preview-{name}"));
+            .join(format!("Cove-{name}"));
         fs::DirBuilder::new().mode(0o700).create(&path).ok()?;
         let m = fs::symlink_metadata(&path).ok()?;
         Some(Self {

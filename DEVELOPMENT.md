@@ -1,3 +1,5 @@
+These are the archived 2.0.0 instructions. For the current version use the [latest guide](https://github.com/balakid22/Cove/blob/main/DEVELOPMENT.md). For the 2.0.1 update see [installation steps](https://github.com/balakid22/Cove/tree/v2.0.1#install).
+
 # Building Cove 2.0
 
 The root of `main` contains the Rust application. For the Swift package, original tests and earlier architecture walkthrough, use [legacy/0.12](https://github.com/balakid22/Cove/tree/legacy/0.12). The original [v2.0.0 tag](https://github.com/balakid22/Cove/tree/v2.0.0/Preview) still has the Rust project in `Preview/`. Its release assets are unchanged.

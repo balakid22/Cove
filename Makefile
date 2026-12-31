@@ -1,6 +1,5 @@
-VERSION := $(shell plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 APP := target/Cove 2.0 Preview.app
-IMAGE := dist/Cove-Preview-$(VERSION)-arm64.dmg
+IMAGE := dist/Cove-Preview-2.0.1-arm64.dmg
 
 .PHONY: app run test icon package release
 app:

@@ -1,21 +1,9 @@
-Cove 2.0 for Apple silicon Macs
-Requires macOS 14 or later. The optional waveform needs macOS 14.2 or later.
+Cove 2.0.1 is a one-time compatibility update for Cove 2.0.0.
+For a fresh installation use Cove.dmg from the latest release instead.
+https://github.com/balakid22/Cove/releases/latest
 
-Drag Cove 2.0 Preview.app to Applications. Keep its name for future updates.
-Open the app and look for 2.0 in the menu bar.
-
-For a panel at the top edge, open Settings > Appearance and turn off
-Show below the original Cove. Choose Notch or Dynamic Island.
-
-Switching from 0.12.4
-The two apps keep separate settings, permissions and notes. Save any
-temporary files before quitting the old app. Enable Launch at Login in
-only one version.
-
-Security
-Cove is locally signed and has no Apple notarization. macOS may show a
-warning. Check the download source and checksum before opening the app.
-Keep macOS security protections enabled.
-
-Installation and help    https://github.com/balakid22/Cove
-License                  MIT, included in LICENSE.txt
+After this update, open Cove > Settings > Updates and check for updates
+again to move to Cove.app. Back up and move any existing 0.12 Cove.app
+out of Applications first. Keep only your active copy enabled at login.
+Save any temporary Shelf and clipboard items before restarting.
+Cove is locally signed and has no Apple notarization. Keep macOS protections enabled.

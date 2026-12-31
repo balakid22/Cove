@@ -189,7 +189,7 @@ impl Graph {
                 return None;
             }
             v!(desc, "autorelease");
-            v!(desc,"setName:",ns("Cove 2.0 Preview")=>Id);
+            v!(desc,"setName:",ns("Cove")=>Id);
             v!(desc,"setPrivate:",true=>bool);
             v!(desc,"setExclusive:",false=>bool);
             v!(desc,"setMuteBehavior:",0isize=>isize);
@@ -218,7 +218,7 @@ impl Graph {
                 return None;
             }
             let d = dict(&[
-                ("name", ns("Cove 2.0 Preview • Waveform")),
+                ("name", ns("Cove • Waveform")),
                 ("uid", m!(m!(cls("NSUUID"), "UUID"), "UUIDString")),
                 ("private", number(1)),
                 (

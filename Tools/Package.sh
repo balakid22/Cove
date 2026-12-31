@@ -27,7 +27,7 @@ cp -X LICENSE "$stage/LICENSE.txt"
 cp -X Resources/Cove.icns "$stage/.VolumeIcon.icns"
 SetFile -a C "$stage"
 
-hdiutil create -quiet -fs HFS+ -format UDZO -volname "Cove 2.0 Preview" -srcfolder "$stage" "$work/Cove.dmg"
+hdiutil create -quiet -fs HFS+ -format UDZO -volname "Cove" -srcfolder "$stage" "$work/Cove.dmg"
 hdiutil verify -quiet "$work/Cove.dmg"
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount" "$work/Cove.dmg"
 attached=true
@@ -38,6 +38,9 @@ lipo -verify_arch "$arch" "$copy/Contents/MacOS/CovePreview"
 test -x "$copy/Contents/MacOS/CovePreview"
 test "$(plutil -extract CFBundleIdentifier raw "$copy/Contents/Info.plist")" = local.cove.preview2
 test "$(plutil -extract CFBundleExecutable raw "$copy/Contents/Info.plist")" = CovePreview
+for field in CFBundleDisplayName CFBundleName; do
+    test "$(plutil -extract "$field" raw "$copy/Contents/Info.plist")" = Cove
+done
 cmp "Resources/Install Cove.txt" "$mount/Install Cove.txt"
 cmp LICENSE "$mount/LICENSE.txt"
 test "$(readlink "$mount/Applications")" = /Applications
