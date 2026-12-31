@@ -19,6 +19,14 @@
   <img src="Docs/IslandExpanded.png" width="460" alt="Expanded Dynamic Island with artwork, seek bar and six tabs">
 </p>
 
+## Try Cove 2.0 Preview
+
+[Download the Apple silicon Preview](https://github.com/balakid22/Cove/releases/download/v2.0.0/Cove-Preview-2.0.0-arm64.dmg) · [Installation, source and rollback](Preview/README.md) · [Preview release notes](https://github.com/balakid22/Cove/releases/tag/v2.0.0)
+
+Cove 2.0 is an opt-in Rust preview for macOS 14 or later. You can try it alongside the original Cove. It has independent settings, permissions, notes and updates. To use it at the top edge, disable **Show below the original Cove** in Preview settings. Enable Launch at Login in only one app. This preview is locally signed and has no Apple notarization.
+
+## Cove 0.12.4
+
 **New in 0.12.4** · The compact player shows the full artwork and controls in both shapes again. Cove now calculates the panel layout once per animation frame, limits Spotify artwork as it downloads and checks temporary Shelf attachments before accepting them.
 
 Cove checks GitHub at launch by default and keeps your saved preference. Click **View** in the Dynamic Island or classic notch to review an update, or change **Check for updates when Cove opens** in [**Settings → Updates**](Docs/Updates.png).
