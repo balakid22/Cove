@@ -19,3 +19,7 @@ xcuserdata/
 
 # Workstation-specific release checks stay local.
 /Docs/Release-*.md
+
+# Rust build output and local toolchains
+/target/
+/.cache/

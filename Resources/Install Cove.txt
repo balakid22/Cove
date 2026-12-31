@@ -1,49 +1,21 @@
-COVE
-A menu bar island for macOS 14 or later
+Cove 2.0 for Apple silicon Macs
+Requires macOS 14 or later. The optional waveform needs macOS 14.2 or later.
 
-INSTALL
-1. If Cove is already open, save any temporary attachments from the shelf.
-   Quit the running copy from the wave menu. Quitting clears clipboard
-   history and the file shelf. Your saved notes and checklist stay on this Mac.
-2. Drag Cove into Applications. Eject this disk image.
-3. Open Cove from Applications. Look for the wave in the menu bar.
-   There is no Dock icon. Open Cove again to bring up Settings.
+Drag Cove 2.0 Preview.app to Applications. Keep its name for future updates.
+Open the app and look for 2.0 in the menu bar.
 
-GET STARTED
-Choose Dynamic Island in the wave menu to switch between a floating
-pill and the classic notch. Change the gap in Settings → Appearance.
-Both shapes stay black when idle or paused. Hover over Cove to expand,
-then click the pin to keep it open. Use the gear to customize Cove.
+For a panel at the top edge, open Settings > Appearance and turn off
+Show below the original Cove. Choose Notch or Dynamic Island.
 
-UPDATES
-By default, Cove checks GitHub once per launch, including at login.
-To disable this, turn off Check for updates when Cove opens in
-Settings → Updates. Cove keeps your choice when you upgrade.
-A notice in the notch or Dynamic Island lets you review a new version.
-You can also click Check for Updates at any time.
-Choose Update and Restart to install a signed update from GitHub.
-Save temporary files to Finder and remove them from the shelf first.
-Public betas are included by default. Turn them off for stable releases.
+Switching from 0.12.4
+The two apps keep separate settings, permissions and notes. Save any
+temporary files before quitting the old app. Enable Launch at Login in
+only one version.
 
-CONNECTIONS AND STARTUP
-To start Cove automatically after signing in, open the wave menu and
-turn on Settings → Behavior → Launch at Login. If macOS asks for approval,
-click Open Login Items and allow Cove. Turning the switch off keeps
-the current session running.
+Security
+Cove is locally signed and has no Apple notarization. macOS may show a
+warning. Check the download source and checksum before opening the app.
+Keep macOS security protections enabled.
 
-Settings → Mini Player → Show waveform while playing uses live sound
-levels on macOS 14.2 or later. Allow System Audio Recording for this
-option. Cove uses only the selected player and saves no audio. Protected
-tracks can be silent. Turn the switch off to stop measuring sound.
-
-Music, Spotify, Calendar and Reminders connect only when you ask.
-Clipboard history starts off each session. macOS handles volume, mute
-and brightness. Cove does not require Accessibility access.
-
-PUBLIC BETA
-This build has an ad hoc signature. Apple has not notarized it. macOS
-may block it or ask for permissions again after an update. Keep your Mac’s
-security protections on. You can also review and build Cove from source.
-
-Source and feedback    https://github.com/balakid22/Cove
-License                MIT, included in LICENSE.txt
+Installation and help    https://github.com/balakid22/Cove
+License                  MIT, included in LICENSE.txt

@@ -412,12 +412,16 @@ mod tests {
     }
     #[test]
     fn signature() {
-        let v = fs::read("../Cove-0.12.4-arm64.dmg");
-        if let Ok(mut bytes) = v {
-            let sig = fs::read("../Cove-0.12.4-arm64.dmg.sig").unwrap();
+        // A checkout need not contain an installer. For a release audit, set
+        // COVE_TEST_DMG to the downloaded image and put its .sig beside it.
+        if let Some(path) = std::env::var_os("COVE_TEST_DMG") {
+            let mut bytes = fs::read(&path).expect("read COVE_TEST_DMG");
+            let mut sig_path = path;
+            sig_path.push(".sig");
+            let sig = fs::read(sig_path).expect("read the matching .sig");
             assert!(valid(&bytes, &sig, None));
-            bytes[1] ^= 1;
-            assert!(!valid(&bytes, &sig, None))
+            bytes[0] ^= 1;
+            assert!(!valid(&bytes, &sig, None));
         }
         assert!(!valid(b"sample", &[0; 64], None))
     }
